@@ -12,7 +12,7 @@
   IDs and URLs are written to the local .env (outside the repo). Nothing tenant-specific lives in this file.
 
 .EXAMPLE
-  .m365_setup.ps1 -Step Mailboxes -TenantDomain <tenant>.onmicrosoft.com -Admin <admin-upn> -FinanceManager <finance-manager-upn>
+  .\m365_setup.ps1 -Step Mailboxes -TenantDomain <tenant>.onmicrosoft.com -Admin <admin-upn> -FinanceManager <finance-manager-upn>
 #>
 param(
     [Parameter(Mandatory)][ValidateSet('Mailboxes', 'Persona', 'Team', 'Library', 'Verify')][string]$Step,

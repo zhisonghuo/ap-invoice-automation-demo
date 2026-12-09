@@ -1,0 +1,11 @@
+# secrets and environment-specific values — never commit
+.env
+*.secret.*
+local.settings.json
+deploymentSettings*.json
+# build output and tooling
+*.zip
+.venv/
+__pycache__/
+.pytest_cache/
+.superpowers/

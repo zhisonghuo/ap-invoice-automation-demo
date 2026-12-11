@@ -1,0 +1,134 @@
+{
+  "PO-9001": {
+    "poNumber": "PO-9001",
+    "status": "AUTHORISED",
+    "date": "2026-11-27",
+    "contactName": "Harbourline Office Supplies Pty Ltd",
+    "contactTaxNumber": "64615248108",
+    "subtotal": "661.00",
+    "gst": "66.10",
+    "total": "727.10",
+    "lines": [
+      {
+        "itemCode": "PAPER-A4",
+        "description": "A4 copy paper, box of 5 reams",
+        "quantity": 10.0,
+        "unitPrice": "42.50"
+      },
+      {
+        "itemCode": "TONER-BLK",
+        "description": "Toner cartridge, black",
+        "quantity": 2.0,
+        "unitPrice": "118.00"
+      }
+    ]
+  },
+  "PO-9002": {
+    "poNumber": "PO-9002",
+    "status": "AUTHORISED",
+    "date": "2026-11-27",
+    "contactName": "Banksia Cleaning Supplies Pty Ltd",
+    "contactTaxNumber": "78967729802",
+    "subtotal": "1024.20",
+    "gst": "102.42",
+    "total": "1126.62",
+    "lines": [
+      {
+        "itemCode": "CLEAN-KIT",
+        "description": "Washroom consumables kit",
+        "quantity": 5.0,
+        "unitPrice": "86.40"
+      },
+      {
+        "itemCode": "HANDTOWEL",
+        "description": "Hand towel carton",
+        "quantity": 8.0,
+        "unitPrice": "54.90"
+      },
+      {
+        "itemCode": "SANITISER",
+        "description": "Hand sanitiser 500 ml",
+        "quantity": 12.0,
+        "unitPrice": "12.75"
+      }
+    ]
+  },
+  "PO-9003": {
+    "poNumber": "PO-9003",
+    "status": "AUTHORISED",
+    "date": "2026-11-27",
+    "contactName": "Coastal IT Services Pty Ltd",
+    "contactTaxNumber": "84401583023",
+    "subtotal": "1980.00",
+    "gst": "198.00",
+    "total": "2178.00",
+    "lines": [
+      {
+        "itemCode": "IT-SUPPORT",
+        "description": "IT support, per hour",
+        "quantity": 12.0,
+        "unitPrice": "165.00"
+      }
+    ]
+  },
+  "PO-9004": {
+    "poNumber": "PO-9004",
+    "status": "AUTHORISED",
+    "date": "2026-11-27",
+    "contactName": "Harbourline Office Supplies Pty Ltd",
+    "contactTaxNumber": "64615248108",
+    "subtotal": "850.00",
+    "gst": "85.00",
+    "total": "935.00",
+    "lines": [
+      {
+        "itemCode": "PAPER-A4",
+        "description": "A4 copy paper, box of 5 reams",
+        "quantity": 20.0,
+        "unitPrice": "42.50"
+      }
+    ]
+  },
+  "PO-9005": {
+    "poNumber": "PO-9005",
+    "status": "AUTHORISED",
+    "date": "2026-11-27",
+    "contactName": "Coastal IT Services Pty Ltd",
+    "contactTaxNumber": "84401583023",
+    "subtotal": "7090.91",
+    "gst": "709.09",
+    "total": "7800.00",
+    "lines": [
+      {
+        "itemCode": "",
+        "description": "Network upgrade project (fixed fee)",
+        "quantity": 1.0,
+        "unitPrice": "7090.91"
+      }
+    ]
+  },
+  "PO-9006": {
+    "poNumber": "PO-9006",
+    "status": "AUTHORISED",
+    "date": "2026-11-27",
+    "contactName": "Redgum Facilities Maintenance Pty Ltd",
+    "contactTaxNumber": "75956883122",
+    "subtotal": "514.20",
+    "gst": "51.42",
+    "total": "565.62",
+    "lines": [
+      {
+        "itemCode": "CLEAN-KIT",
+        "description": "Washroom consumables kit",
+        "quantity": 3.0,
+        "unitPrice": "86.40"
+      },
+      {
+        "itemCode": "SANITISER",
+        "description": "Hand sanitiser 500 ml",
+        "quantity": 20.0,
+        "unitPrice": "12.75"
+      }
+    ]
+  }
+}

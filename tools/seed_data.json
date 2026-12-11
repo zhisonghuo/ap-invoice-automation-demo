@@ -1,0 +1,40 @@
+{
+  "_note": "Synthetic demo data. Supplier names, ABNs (checksum-valid, randomly generated) and addresses are fictional. Supplier emails are built at run time as <SUPPLIER_INBOX local>+<slug>@<SUPPLIER_INBOX domain>, so every supplier email lands in the demo supplier inbox.",
+  "suppliers": [
+    {"slug": "harbourline", "name": "Harbourline Office Supplies Pty Ltd", "abn": "64615248108",
+     "address": {"line1": "Level 2, 18 Wharf Street", "city": "Brisbane", "region": "QLD", "postalCode": "4000"}},
+    {"slug": "banksia", "name": "Banksia Cleaning Supplies Pty Ltd", "abn": "78967729802",
+     "address": {"line1": "7 Industrial Avenue", "city": "Wetherill Park", "region": "NSW", "postalCode": "2164"}},
+    {"slug": "coastalit", "name": "Coastal IT Services Pty Ltd", "abn": "84401583023",
+     "address": {"line1": "Suite 5, 41 Station Road", "city": "Box Hill", "region": "VIC", "postalCode": "3128"}},
+    {"slug": "redgum", "name": "Redgum Facilities Maintenance Pty Ltd", "abn": "75956883122",
+     "address": {"line1": "Unit 3, 9 Trade Court", "city": "Osborne Park", "region": "WA", "postalCode": "6017"}}
+  ],
+  "items": [
+    {"code": "PAPER-A4", "name": "A4 copy paper, box of 5 reams", "purchasePrice": "42.50", "accountCode": "461"},
+    {"code": "TONER-BLK", "name": "Toner cartridge, black", "purchasePrice": "118.00", "accountCode": "461"},
+    {"code": "CLEAN-KIT", "name": "Washroom consumables kit", "purchasePrice": "86.40", "accountCode": "408"},
+    {"code": "HANDTOWEL", "name": "Hand towel carton", "purchasePrice": "54.90", "accountCode": "408"},
+    {"code": "SANITISER", "name": "Hand sanitiser 500 ml", "purchasePrice": "12.75", "accountCode": "408"},
+    {"code": "IT-SUPPORT", "name": "IT support, per hour", "purchasePrice": "165.00", "accountCode": "412"}
+  ],
+  "taxType": "INPUT",
+  "purchaseOrders": [
+    {"number": "PO-9001", "supplier": "harbourline", "usedBy": "T1 clean, T3 duplicate",
+     "lines": [{"itemCode": "PAPER-A4", "quantity": 10, "unitPrice": "42.50"},
+               {"itemCode": "TONER-BLK", "quantity": 2, "unitPrice": "118.00"}]},
+    {"number": "PO-9002", "supplier": "banksia", "usedBy": "T2 clean, 3 lines",
+     "lines": [{"itemCode": "CLEAN-KIT", "quantity": 5, "unitPrice": "86.40"},
+               {"itemCode": "HANDTOWEL", "quantity": 8, "unitPrice": "54.90"},
+               {"itemCode": "SANITISER", "quantity": 12, "unitPrice": "12.75"}]},
+    {"number": "PO-9003", "supplier": "coastalit", "usedBy": "T4 price 5% over PO",
+     "lines": [{"itemCode": "IT-SUPPORT", "quantity": 12, "unitPrice": "165.00"}]},
+    {"number": "PO-9004", "supplier": "harbourline", "usedBy": "T5 GST charged at 15%",
+     "lines": [{"itemCode": "PAPER-A4", "quantity": 20, "unitPrice": "42.50"}]},
+    {"number": "PO-9005", "supplier": "coastalit", "usedBy": "T7 over approver limit (total 7,800.00)",
+     "lines": [{"description": "Network upgrade project (fixed fee)", "quantity": 1, "unitPrice": "7090.91", "accountCode": "412"}]},
+    {"number": "PO-9006", "supplier": "redgum", "usedBy": "T8 low-quality scan",
+     "lines": [{"itemCode": "CLEAN-KIT", "quantity": 3, "unitPrice": "86.40"},
+               {"itemCode": "SANITISER", "quantity": 20, "unitPrice": "12.75"}]}
+  ]
+}

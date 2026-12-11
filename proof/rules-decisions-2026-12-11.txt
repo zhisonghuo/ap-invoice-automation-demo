@@ -1,0 +1,12 @@
+# Rules engine 1.0.0 — decisions for the eight test invoices (2026-12-11)
+# Built from test-set/expected.csv, po_map.json and the real Document Intelligence confidences
+
+case expected     got          lvl  reasons
+T1   post         post           0  OK  -
+T2   post         post           0  OK  -
+T3   auto_reject  auto_reject    0  OK  DUPLICATE: matches INV-1001 (Posted)
+T4   approval     approval       1  OK  PRICE_VARIANCE: IT-SUPPORT: 173.25 vs 165.00 (+5.0%)
+T5   approval     approval       1  OK  GST_MISMATCH: GST 127.50 vs expected 85.00 on subtotal 850.00
+T6   approval     approval       1  OK  PO_NOT_FOUND: PO-9999 not found
+T7   approval     approval       2  OK  OVER_LIMIT: total 7800.00
+T8   approval     approval       1  OK  LOW_CONFIDENCE: supplierTaxNumber 0.33, invoiceNumber 0.65, invoiceDate 0.26, poNumber 0.64, total 0.65, gst 0.59

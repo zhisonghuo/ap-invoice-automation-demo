@@ -1,0 +1,9 @@
+case,file,supplier,invoice_number,po_number,total,expected_route,expected_codes,expected_final_status
+T1,T1.pdf,Harbourline Office Supplies Pty Ltd,INV-1001,PO-9001,727.10,post,,Posted
+T2,T2.pdf,Banksia Cleaning Supplies Pty Ltd,BCS-20417,PO-9002,1126.62,post,,Posted
+T3,T3.pdf,Harbourline Office Supplies Pty Ltd,inv 1001,PO-9001,727.10,auto_reject,DUPLICATE,Rejected
+T4,T4.pdf,Coastal IT Services Pty Ltd,CIT-3305,PO-9003,1905.75,approval,PRICE_VARIANCE,Posted
+T5,T5.pdf,Harbourline Office Supplies Pty Ltd,INV-1002,PO-9004,977.50,approval,GST_MISMATCH,Query sent
+T6,T6.pdf,Redgum Facilities Maintenance Pty Ltd,RFM-0871,PO-9999,362.34,approval,PO_NOT_FOUND,Rejected
+T7,T7.pdf,Coastal IT Services Pty Ltd,CIT-3318,PO-9005,7800.00,approval,OVER_LIMIT,Posted
+T8,T8.pdf,Redgum Facilities Maintenance Pty Ltd,RFM-0872,PO-9006,565.62,approval,LOW_CONFIDENCE,Posted

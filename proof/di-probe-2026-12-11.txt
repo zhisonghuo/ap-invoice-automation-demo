@@ -1,0 +1,90 @@
+# Document Intelligence probe, prebuilt-invoice, 2026-12-11
+# Key fields (LOW_CONFIDENCE rule, threshold 0.80): VendorTaxId (ABN), InvoiceId, InvoiceDate, PurchaseOrder, InvoiceTotal, TotalTax
+
+T1.pdf
+  VendorTaxId     0.92  64 615 248 108
+  InvoiceId       0.98  INV-1001
+  InvoiceDate     0.93  01 Dec 2026
+  PurchaseOrder   0.98  PO-9001
+  InvoiceTotal    0.98  727.10
+  TotalTax        0.98  66.10
+  VendorName      0.72  Harbourline Office Supplies Pty Ltd
+  SubTotal        0.98  661.00
+  key fields below 0.8: none
+
+T2.pdf
+  VendorTaxId     0.92  78 967 729 802
+  InvoiceId       0.98  BCS-20417
+  InvoiceDate     0.93  02 Dec 2026
+  PurchaseOrder   0.98  PO-9002
+  InvoiceTotal    0.98  1,126.62
+  TotalTax        0.98  102.42
+  VendorName      0.72  Banksia Cleaning Supplies Pty Ltd
+  SubTotal        0.98  1,024.20
+  key fields below 0.8: none
+
+T3.pdf
+  VendorTaxId     0.92  64 615 248 108
+  InvoiceId       0.94  inv 1001
+  InvoiceDate     0.93  04 Dec 2026
+  PurchaseOrder   0.97  PO-9001
+  InvoiceTotal    0.98  727.10
+  TotalTax        0.98  66.10
+  VendorName      0.74  Harbourline Office Supplies Pty Ltd
+  SubTotal        0.98  661.00
+  key fields below 0.8: none
+
+T4.pdf
+  VendorTaxId     0.92  84 401 583 023
+  InvoiceId       0.98  CIT-3305
+  InvoiceDate     0.93  03 Dec 2026
+  PurchaseOrder   0.98  PO-9003
+  InvoiceTotal    0.98  1,905.75
+  TotalTax        0.98  173.25
+  VendorName      0.89  Coastal IT Services Pty Ltd
+  SubTotal        0.98  1,732.50
+  key fields below 0.8: none
+
+T5.pdf
+  VendorTaxId     0.92  64 615 248 108
+  InvoiceId       0.98  INV-1002
+  InvoiceDate     0.93  05 Dec 2026
+  PurchaseOrder   0.98  PO-9004
+  InvoiceTotal    0.98  977.50
+  TotalTax        0.98  127.50
+  VendorName      0.79  Harbourline Office Supplies Pty Ltd
+  SubTotal        0.98  850.00
+  key fields below 0.8: none
+
+T6.pdf
+  VendorTaxId     0.91  75 956 883 122
+  InvoiceId       0.98  RFM-0871
+  InvoiceDate     0.93  05 Dec 2026
+  PurchaseOrder   0.98  PO-9999
+  InvoiceTotal    0.98  362.34
+  TotalTax        0.98  32.94
+  VendorName      0.41  Ltd
+  SubTotal        0.98  329.40
+  key fields below 0.8: none
+
+T7.pdf
+  VendorTaxId     0.92  84 401 583 023
+  InvoiceId       0.98  CIT-3318
+  InvoiceDate     0.93  08 Dec 2026
+  PurchaseOrder   0.98  PO-9005
+  InvoiceTotal    0.98  7,800.00
+  TotalTax        0.98  709.09
+  VendorName      0.75  Coastal IT Services Pty Ltd
+  SubTotal        0.98  7,090.91
+  key fields below 0.8: none
+
+T8.pdf
+  VendorTaxId     0.33  75 956 883 122  <-- below 0.80
+  InvoiceId       0.65  RFM-0872  <-- below 0.80
+  InvoiceDate     0.26  06 Dec 2026  <-- below 0.80
+  PurchaseOrder   0.64  PO-9006  <-- below 0.80
+  InvoiceTotal    0.65  565.62  <-- below 0.80
+  TotalTax        0.59  51.42  <-- below 0.80
+  VendorName      0.54  Redgum Facilities Maintenance Pty Ltd
+  SubTotal        0.42  514,20
+  key fields below 0.8: VendorTaxId, InvoiceId, InvoiceDate, PurchaseOrder, InvoiceTotal, TotalTax

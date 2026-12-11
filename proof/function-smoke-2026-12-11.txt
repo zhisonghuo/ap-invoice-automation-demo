@@ -1,0 +1,6 @@
+# Live Azure Function smoke test, 2026-12-11 (function name and key not shown)
+GET  /api/health                -> 200 {'status': 'ok', 'rulesVersion': '1.0.0'}
+POST /api/validate (no key)     -> 401 (refused, as intended)
+POST /api/validate T1 (key)   -> 200 route=post level=0 codes=[] rules=1.0.0 (3969 ms)
+POST /api/validate T7 (key)   -> 200 route=approval level=2 codes=['OVER_LIMIT'] rules=1.0.0 (5616 ms)
+POST /api/validate bad JSON     -> 400 {'error': 'body is not valid JSON'}

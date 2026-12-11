@@ -1,0 +1,75 @@
+"""Checks that the Dataverse definitions match the plan's Global Constraints and schema."""
+from setup import dataverse_setup as ds
+
+
+def test_thresholds_have_plan_defaults():
+    defaults = {v.name: v.default for v in ds.ENV_VARS if v.default is not None}
+    assert defaults == {
+        "MinConfidence": "0.8",
+        "PriceTolerancePct": "2",
+        "DuplicateWindowDays": "30",
+        "GstRate": "0.1",
+        "GstRoundingTolerance": "0.05",
+        "ApproverLimit": "5000",
+        "ReminderHours": "24",
+        "EscalationHours": "48",
+        "DemoMode": "no",
+    }
+
+
+def test_tenant_values_come_from_env_file_and_have_no_default():
+    by_name = {v.name: v for v in ds.ENV_VARS}
+    for name in ["ApApproverEmail", "FinanceManagerEmail", "SharedMailbox", "SupplierInbox",
+                 "TeamId", "ChannelId", "SiteUrl", "DiEndpoint", "DiKey", "FuncUrl", "FuncKey"]:
+        assert by_name[name].default is None, name
+        assert by_name[name].env_key, name
+
+
+def test_env_var_schema_names_use_publisher_prefix():
+    assert all(v.schema_name == f"zhisong_{v.name}" for v in ds.ENV_VARS)
+
+
+def test_choice_values_use_publisher_option_prefix():
+    options = ds.choice_options(["Received", "Validated"])
+    assert [o["Value"] for o in options] == [999990000, 999990001]
+    assert options[1]["Label"]["LocalizedLabels"][0]["Label"] == "Validated"
+
+
+def test_invoice_status_choices_match_plan():
+    assert ds.INVOICE_STATUS == ["Received", "Validated", "Awaiting approval", "Approved",
+                                 "Rejected", "Posted", "Write-back failed", "Query sent"]
+
+
+def test_decision_steps_match_plan():
+    assert ds.DECISION_STEPS == ["Extracted", "Validated", "Approval requested", "Reminder",
+                                 "Escalated", "Approved", "Rejected", "Query drafted",
+                                 "Email sent", "Posted", "Write-back failed", "Duplicate rejected"]
+
+
+def test_invoice_table_has_plan_columns():
+    names = {c.logical_name for c in ds.INVOICE_COLUMNS}
+    assert names == {
+        "zhisong_suppliername", "zhisong_suppliertaxnumber", "zhisong_invoicenumber",
+        "zhisong_invoicedate", "zhisong_ponumber", "zhisong_subtotal", "zhisong_gst",
+        "zhisong_total", "zhisong_status", "zhisong_minconfidence", "zhisong_extractedjson",
+        "zhisong_xerobillid", "zhisong_pdfurl", "zhisong_idempotencykey", "zhisong_approverlevel",
+    }
+
+
+def test_decision_log_has_plan_columns():
+    names = {c.logical_name for c in ds.DECISION_LOG_COLUMNS}
+    assert names == {
+        "zhisong_step", "zhisong_outcome", "zhisong_reasoncodes", "zhisong_actor",
+        "zhisong_comment", "zhisong_changes", "zhisong_httpstatus", "zhisong_attempts",
+        "zhisong_idempotencykey", "zhisong_payload",
+    }
+
+
+def test_column_payloads_have_metadata_types():
+    by_name = {c.logical_name: ds.column_payload(c) for c in ds.INVOICE_COLUMNS}
+    assert by_name["zhisong_total"]["@odata.type"] == "Microsoft.Dynamics.CRM.DecimalAttributeMetadata"
+    assert by_name["zhisong_total"]["Precision"] == 2
+    assert by_name["zhisong_invoicedate"]["Format"] == "DateOnly"
+    assert by_name["zhisong_status"]["OptionSet"]["Options"][0]["Value"] == 999990000
+    assert by_name["zhisong_extractedjson"]["@odata.type"] == "Microsoft.Dynamics.CRM.MemoAttributeMetadata"
+    assert by_name["zhisong_suppliername"]["SchemaName"] == "zhisong_SupplierName"

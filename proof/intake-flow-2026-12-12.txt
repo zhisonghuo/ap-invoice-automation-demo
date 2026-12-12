@@ -1,0 +1,11 @@
+# AP - Invoice intake: live test, 2026-12-12 (synthetic invoices)
+
+Email A: T1.pdf + T2.pdf + notes.txt -> 2 invoice rows, 2 log rows; notes.txt ignored
+Email B: no attachment               -> 1 log row "Extracted - Skipped - no PDF"
+T1 and T2 against expected.csv       -> supplier, PO, date, total, every line and confidences match
+Lowest key-field confidence          -> T1 0.916, T2 0.915
+Same email run again (resubmit)      -> run succeeded; rows unchanged (2 invoices, 3 log rows)
+Document Intelligence key            -> not visible in the run history (HTTP inputs hidden)
+
+First attempt failed: Power Automate does not allow waits under 5 seconds. Both PDFs were logged as
+"Extracted - Failed". Fixed, covered by a test, and run again.

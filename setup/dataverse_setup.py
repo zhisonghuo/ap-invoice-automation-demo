@@ -86,6 +86,7 @@ INVOICE_COLUMNS = [
     Column("zhisong_ExtractedJson", "Extracted data (JSON)", "memo", max_length=100_000),
     Column("zhisong_XeroBillId", "Xero bill ID", "text", max_length=100),
     Column("zhisong_PdfUrl", "Invoice PDF", "text", max_length=1000, url=True),
+    Column("zhisong_IntakeKey", "Intake key", "text", max_length=400),
     Column("zhisong_IdempotencyKey", "Duplicate key", "text", max_length=100),
     Column("zhisong_ApproverLevel", "Approver level", "int", max_value=2),
 ]
@@ -304,15 +305,25 @@ def ensure_lookup(dv: Dataverse) -> None:
     print(f"created: relationship {name} (lookup zhisong_invoicedecisionlog.zhisong_invoice)")
 
 
+# One row per received PDF: email ID + file name + size. The duplicate key (ABN + invoice number) is
+# not unique on purpose: a re-sent invoice needs its own row so that it can be rejected and logged.
+ALTERNATE_KEY = {"SchemaName": "zhisong_IntakeKeyAK", "KeyAttributes": ["zhisong_intakekey"]}
+RETIRED_KEYS = ("zhisong_IdempotencyKeyAK",)
+
+
 def ensure_alternate_key(dv: Dataverse) -> None:
-    keys = dv.get_all("EntityDefinitions(LogicalName='zhisong_invoice')/Keys?$select=SchemaName,EntityKeyIndexStatus")
-    if any(k["SchemaName"] == "zhisong_IdempotencyKeyAK" for k in keys):
-        print("exists:  alternate key zhisong_IdempotencyKeyAK")
+    base = "EntityDefinitions(LogicalName='zhisong_invoice')/Keys"
+    keys = {k["SchemaName"]: k["MetadataId"] for k in dv.get_all(f"{base}?$select=SchemaName,MetadataId")}
+    for name in RETIRED_KEYS:
+        if name in keys:
+            dv.call("DELETE", f"{base}({keys[name]})")
+            print(f"removed: alternate key {name}")
+    name = ALTERNATE_KEY["SchemaName"]
+    if name in keys:
+        print(f"exists:  alternate key {name}")
         return
-    dv.call("POST", "EntityDefinitions(LogicalName='zhisong_invoice')/Keys", {
-        "SchemaName": "zhisong_IdempotencyKeyAK", "DisplayName": label("Duplicate key"),
-        "KeyAttributes": ["zhisong_idempotencykey"]}, solution=True)
-    print("created: alternate key zhisong_IdempotencyKeyAK (index builds in the background)")
+    dv.call("POST", base, {**ALTERNATE_KEY, "DisplayName": label("Intake key")}, solution=True)
+    print(f"created: alternate key {name} (index builds in the background)")
 
 
 def ensure_env_vars(dv: Dataverse, env: dict[str, str]) -> None:

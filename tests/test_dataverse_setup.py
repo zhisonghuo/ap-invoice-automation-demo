@@ -53,6 +53,7 @@ def test_invoice_table_has_plan_columns():
         "zhisong_invoicedate", "zhisong_ponumber", "zhisong_subtotal", "zhisong_gst",
         "zhisong_total", "zhisong_status", "zhisong_minconfidence", "zhisong_extractedjson",
         "zhisong_xerobillid", "zhisong_pdfurl", "zhisong_idempotencykey", "zhisong_approverlevel",
+        "zhisong_intakekey",
     }
 
 
@@ -73,3 +74,11 @@ def test_column_payloads_have_metadata_types():
     assert by_name["zhisong_status"]["OptionSet"]["Options"][0]["Value"] == 999990000
     assert by_name["zhisong_extractedjson"]["@odata.type"] == "Microsoft.Dynamics.CRM.MemoAttributeMetadata"
     assert by_name["zhisong_suppliername"]["SchemaName"] == "zhisong_SupplierName"
+
+
+def test_row_identity_is_the_intake_key_not_the_duplicate_key():
+    """A re-sent invoice (T3) has the same duplicate key as T1 but must get its own row."""
+    assert ds.ALTERNATE_KEY["KeyAttributes"] == ["zhisong_intakekey"]
+    cols = {c.logical_name: c for c in ds.INVOICE_COLUMNS}
+    assert "zhisong_idempotencykey" in cols
+    assert cols["zhisong_intakekey"].max_length <= 450  # longest text SQL can index

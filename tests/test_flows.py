@@ -1,0 +1,89 @@
+"""Flow definitions: structure that the designer would otherwise only report at save or run time."""
+import json
+import re
+
+import pytest
+
+from flows import common, intake
+from setup import dataverse_setup as ds
+
+FLOWS = {intake.NAME: intake.build()}
+
+
+def walk(actions, scope=()):
+    """Yield (name, action, names of siblings) for every action at every level."""
+    for name, a in actions.items():
+        yield name, a, set(actions)
+        yield from walk(a.get("actions", {}))
+        yield from walk(a.get("else", {}).get("actions", {}))
+
+
+@pytest.fixture(params=FLOWS, ids=lambda n: n)
+def definition(request):
+    return FLOWS[request.param]["properties"]["definition"]
+
+
+def test_action_names_are_unique_and_run_after_exists(definition):
+    names = []
+    for name, a, siblings in walk(definition["actions"]):
+        names.append(name)
+        assert set(a.get("runAfter", {})) <= siblings, name
+    assert len(names) == len(set(names))
+
+
+def test_every_referenced_action_exists(definition):
+    names = {n for n, _, _ in walk(definition["actions"])}
+    used = set(re.findall(r"(?:outputs|body|items)\('([^']+)'\)", json.dumps(definition)))
+    assert used <= names
+
+
+def test_every_parameter_is_an_environment_variable_of_the_solution(definition):
+    declared = set(definition["parameters"])
+    used = set(re.findall(r"parameters\('([^']+)'\)", json.dumps(definition)))
+    assert used <= declared
+    schema = {v.schema_name for v in ds.ENV_VARS}
+    assert {p["metadata"]["schemaName"] for n, p in definition["parameters"].items() if not n.startswith("$")} <= schema
+
+
+def test_columns_written_exist(definition):
+    tables = {"zhisong_invoices": ds.INVOICE_COLUMNS, "zhisong_invoicedecisionlogs": ds.DECISION_LOG_COLUMNS}
+    for name, a, _ in walk(definition["actions"]):
+        p = a.get("inputs", {}).get("parameters", {}) if isinstance(a.get("inputs"), dict) else {}
+        if p.get("entityName") in tables:
+            cols = {c.logical_name for c in tables[p["entityName"]]} | {"zhisong_name", "zhisong_Invoice@odata.bind"}
+            assert {k[5:] for k in p if k.startswith("item/")} <= cols, name
+
+
+def test_http_calls_hide_their_inputs_and_keys_are_parameters(definition):
+    for name, a, _ in walk(definition["actions"]):
+        if a["type"] == "Http":
+            assert a["runtimeConfiguration"]["secureData"]["properties"] == ["inputs"], name
+            assert a["inputs"]["headers"]["Ocp-Apim-Subscription-Key"].startswith("@parameters("), name
+
+
+def test_only_connection_references_are_used():
+    for flow in FLOWS.values():
+        for api, ref in flow["properties"]["connectionReferences"].items():
+            assert ref["connection"] == {"connectionReferenceLogicalName": common.CONNECTORS[api][0]}
+
+
+def test_intake_maps_every_contract_field():
+    actions = {n: a for n, a, _ in walk(FLOWS[intake.NAME]["properties"]["definition"]["actions"])}
+    invoice = actions["Invoice"]["inputs"]
+    assert set(invoice) == {"supplierName", "supplierTaxNumber", "invoiceNumber", "invoiceDate", "poNumber", "currency",
+                            "subtotal", "gst", "total", "lines", "fieldConfidence"}
+    assert set(actions["Invoice_lines"]["inputs"]["select"]) == {"description", "itemCode", "quantity", "unitPrice", "amount"}
+    from ap_rules.rules import KEY_FIELDS
+    assert set(KEY_FIELDS) <= set(invoice["fieldConfidence"])
+
+
+def test_choice_values():
+    assert (common.status("Received"), common.status("Query sent")) == (999990000, 999990007)
+    assert common.step("Duplicate rejected") == 999990011
+
+
+def test_waits_are_at_least_5_seconds(definition):
+    """Power Automate rejects shorter waits at run time, not when the flow is saved."""
+    for name, a, _ in walk(definition["actions"]):
+        if a["type"] == "Wait" and a["inputs"]["interval"]["unit"] == "Second":
+            assert a["inputs"]["interval"]["count"] >= 5, name

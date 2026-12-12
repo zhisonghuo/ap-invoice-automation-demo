@@ -114,6 +114,8 @@ ENV_VARS = [
     EnvVar("GstRoundingTolerance", "GST rounding tolerance", "number", "0.05"),
     EnvVar("ApproverLimit", "AP approver limit", "number", "5000",
            description="Invoices above this total go to the finance manager."),
+    EnvVar("DefaultPaymentDays", "Default payment terms (days)", "number", "14",
+           description="Used for the bill's due date when the invoice does not show one."),
     EnvVar("ReminderHours", "Reminder after (hours)", "number", "24"),
     EnvVar("EscalationHours", "Escalate after (hours)", "number", "48"),
     EnvVar("DemoMode", "Demo mode", "yesno", "no",

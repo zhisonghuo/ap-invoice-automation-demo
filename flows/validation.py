@@ -1,15 +1,15 @@
 """AP - Validate invoice (child flow): Xero + earlier invoices -> rules engine -> decision and routing."""
 from __future__ import annotations
 
-from flows.common import (DATAVERSE, HIDE_INPUTS, RETRY, SHAREPOINT, TEAMS, XERO, after, channel_message, child_trigger,
-                          clientdata, connector, env, html, log_row, respond, status)
+from flows import posting
+from flows.common import (DATAVERSE, HIDE_INPUTS, RETRY, ROW, ROW_ID, SHAREPOINT, TEAMS, XERO, after, channel_message, child_trigger,
+                          clientdata, connector, env, html, invoice_name, invoice_row, item, json_key, log_row, move_pdf,
+                          moved_pdf_url, respond, run_child, status, update_row, xero)
 
 NAME = "AP - Validate invoice"
 DESCRIPTION = "Checks one invoice against its Xero purchase order and earlier invoices, then records and routes the decision."
 FLOW_ID = "6f0c2c1e-5a0b-4c57-9d3e-2b1a7e9c1101"  # fixed, so that other flows can call it
 
-ROW = "outputs('Invoice_row')?['body']"
-ROW_ID = f"{ROW}?['zhisong_invoiceid']"
 INV = "outputs('Invoice_data')"
 PO = "outputs('PO')"
 CONTACT = "outputs('Get_supplier')?['body']?['Contacts']?[0]"
@@ -18,23 +18,6 @@ STATUS_LABEL = "zhisong_status@OData.Community.Display.V1.FormattedValue"
 SETTINGS = {"minConfidence": "MinConfidence", "priceTolerancePct": "PriceTolerancePct", "duplicateWindowDays": "DuplicateWindowDays",
             "gstRate": "GstRate", "gstRoundingTolerance": "GstRoundingTolerance", "approverLimit": "ApproverLimit"}
 NOT_IN_A_XERO_URL = "?%*<>"  # Xero answers 500 instead of 404 when a PO number contains one of these
-KEEP_BOTH = 2  # SharePoint: if a file with this name exists, add a number
-INVOICE_NAME = f"<b>@{{{html(ROW + "?['zhisong_invoicenumber']")}}}</b> from @{{{html(ROW + "?['zhisong_suppliername']")}}}"
-
-
-def item(*path: str) -> str:
-    return "@item()" + "".join(f"?['{p}']" for p in path)
-
-
-def xero(operation: str, parameters: dict, run_after: dict | None = None) -> dict:
-    action = connector(XERO, operation, parameters, run_after)
-    action["inputs"]["retryPolicy"] = RETRY
-    return action
-
-
-def update_row(columns: dict, run_after: dict) -> dict:
-    return connector(DATAVERSE, "UpdateOnlyRecord", {"entityName": "zhisong_invoices", "recordId": f"@{ROW_ID}",
-                     **{f"item/zhisong_{k}": v for k, v in columns.items()}}, run_after)
 
 
 def build() -> dict:
@@ -73,7 +56,7 @@ def build() -> dict:
             "from": "@outputs('Get_items')['body']['Items']", "where": "@not(equals(item()?['PurchaseDetails']?['UnitPrice'], null))"}},
         "Item_prices": {"type": "Select", "runAfter": after("Items_with_a_price"), "inputs": {
             "from": "@body('Items_with_a_price')", "select":
-                "@concat('\"', replace(replace(item()?['Code'], '\\', '\\\\'), '\"', '\\\"'), '\":', string(item()?['PurchaseDetails']?['UnitPrice']))"}},
+                f"@concat({json_key("item()?['Code']")}, ':', string(item()?['PurchaseDetails']?['UnitPrice']))"}},
         # Only invoices that arrived before this one: of two copies, the first stays valid.
         "Earlier_invoices": connector(DATAVERSE, "ListRecords", {
             "entityName": "zhisong_invoices",
@@ -112,37 +95,34 @@ def build() -> dict:
             idempotencykey="@outputs('Save_decision')?['body/zhisong_idempotencykey']", payload=f"@{{string({DECISION})}}"),
     }
 
-    site = env("SiteUrl")
     reject = {
         "Log_duplicate_rejected": log_row("Duplicate rejected", "Rejected", invoice_id=ROW_ID, actor="Automatic",
             reasoncodes="@{join(body('Reason_codes'), ', ')}", comment="@{take(join(body('Reasons'), '; '), 4000)}"),
-        "Find_the_PDF": connector(SHAREPOINT, "GetFileMetadataByPath", {"dataset": f"@{site}",
-            "path": f"@uriComponentToString(replace({ROW}?['zhisong_pdfurl'], {site}, ''))"}, after("Log_duplicate_rejected")),
-        "Move_PDF_to_Rejected": connector(SHAREPOINT, "MoveFileAsync", {"dataset": f"@{site}",
-            "parameters/sourceFileId": "@outputs('Find_the_PDF')?['body/Id']", "parameters/destinationDataset": f"@{site}",
-            "parameters/destinationFolderPath": "/Invoices/Rejected", "parameters/nameConflictBehavior": KEEP_BOTH}, after("Find_the_PDF")),
-        "Save_new_PDF_link": update_row({"pdfurl": f"@{{{site}}}@{{replace(outputs('Move_PDF_to_Rejected')?['body/Path'], ' ', '%20')}}"},
-            after("Move_PDF_to_Rejected")),
+        **move_pdf("Rejected", after("Log_duplicate_rejected")),
+        "Save_new_PDF_link": update_row({"pdfurl": f"@{moved_pdf_url('Rejected')}"}, after("Move_PDF_to_Rejected")),
         # Sent even when moving the file failed.
         "Tell_the_channel": channel_message(
-            f"<p>Duplicate invoice rejected: {INVOICE_NAME}</p><p>@{{{html("join(body('Reasons'), '; ')")}}}</p>"
-            f"<p>No bill was created in Xero. <a href=\"@{{coalesce(outputs('Save_new_PDF_link')?['body/zhisong_pdfurl'], {ROW}?['zhisong_pdfurl'])}}\">Open the PDF</a></p>",
+            f"<p>Duplicate invoice rejected: {invoice_name()}</p><p>@{{{html("join(body('Reasons'), '; ')")}}}</p>"
+            f"<p>No bill was created in Xero. <a href=\"@{{{moved_pdf_url('Rejected')}}}\">Open the PDF</a></p>",
             after("Save_new_PDF_link", on=("Succeeded", "Failed", "Skipped"))),
     }
 
     actions = {
         "Respond": respond(),
-        "Invoice_row": connector(DATAVERSE, "GetItem", {"entityName": "zhisong_invoices", "recordId": "@triggerBody()?['text']"}, after("Respond")),
+        "Invoice_row": invoice_row(after("Respond")),
         "Only_if_still_Received": {"type": "If", "runAfter": after("Invoice_row"),
             "expression": {"equals": [f"@{ROW}?['zhisong_status']", status("Received")]}, "else": {"actions": {}}, "actions": {
                 "Check_the_invoice": {"type": "Scope", "runAfter": {}, "actions": check},
                 "Is_it_a_duplicate": {"type": "If", "runAfter": after("Check_the_invoice"),
                     "expression": {"equals": [f"@{DECISION}?['route']", "auto_reject"]}, "actions": reject, "else": {"actions": {}}},
+                "Is_it_ready_to_post": {"type": "If", "runAfter": after("Check_the_invoice"),
+                    "expression": {"equals": [f"@{DECISION}?['route']", "post"]}, "else": {"actions": {}},
+                    "actions": {"Post_to_Xero": run_child(posting.FLOW_ID, f"@{ROW_ID}")}},
                 "Log_check_failed": log_row("Validated", "Failed", invoice_id=ROW_ID, actor="Automatic",
                     run_after=after("Check_the_invoice", on=("Failed", "TimedOut")),
                     comment="The check did not finish. See the flow run for the reason."),
                 "Alert_check_failed": channel_message(
-                    f"<p>Invoice check failed: {INVOICE_NAME}</p><p>Nothing was approved or posted. See the flow run for the reason.</p>",
+                    f"<p>Invoice check failed: {invoice_name()}</p><p>Nothing was approved or posted. See the flow run for the reason.</p>",
                     after("Log_check_failed"))}},
     }
     return clientdata(child_trigger("invoiceId", "ID of the invoice row to check"), actions, [XERO, DATAVERSE, SHAREPOINT, TEAMS],

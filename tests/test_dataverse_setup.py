@@ -11,7 +11,7 @@ def test_thresholds_have_plan_defaults():
         "GstRate": "0.1",
         "GstRoundingTolerance": "0.05",
         "ApproverLimit": "5000",
-        "ReminderHours": "24",
+        "DefaultPaymentDays": "14", "ReminderHours": "24",
         "EscalationHours": "48",
         "DemoMode": "no",
     }

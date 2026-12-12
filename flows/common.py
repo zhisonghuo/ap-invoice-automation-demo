@@ -62,6 +62,56 @@ def log_row(step_name: str, outcome: str, *, invoice_id: str | None = None, run_
     return connector(DATAVERSE, "CreateRecord", {"entityName": "zhisong_invoicedecisionlogs", **item}, run_after)
 
 
+ROW = "outputs('Invoice_row')?['body']"
+ROW_ID = f"{ROW}?['zhisong_invoiceid']"
+KEEP_BOTH = 2  # SharePoint: if a file with this name exists, add a number
+
+
+def item(*path: str) -> str:
+    return "@item()" + "".join(f"?['{p}']" for p in path)
+
+
+def json_key(expression: str) -> str:
+    """Concat arguments that write `expression` as a quoted JSON key or text."""
+    return f"'\"', replace(replace({expression}, '\\', '\\\\'), '\"', '\\\"'), '\"'"
+
+
+def invoice_row(run_after: dict) -> dict:
+    return connector(DATAVERSE, "GetItem", {"entityName": "zhisong_invoices", "recordId": "@triggerBody()?['text']"}, run_after)
+
+
+def update_row(columns: dict, run_after: dict) -> dict:
+    return connector(DATAVERSE, "UpdateOnlyRecord", {"entityName": "zhisong_invoices", "recordId": f"@{ROW_ID}",
+                     **{f"item/zhisong_{k}": v for k, v in columns.items()}}, run_after)
+
+
+def xero(operation: str, parameters: dict, run_after: dict | None = None) -> dict:
+    action = connector(XERO, operation, parameters, run_after)
+    action["inputs"]["retryPolicy"] = RETRY
+    return action
+
+
+def pdf_path() -> str:
+    return f"uriComponentToString(replace({ROW}?['zhisong_pdfurl'], {env('SiteUrl')}, ''))"
+
+
+def move_pdf(folder: str, run_after: dict) -> dict:
+    """Two actions: find the invoice's PDF and move it to Invoices/<folder>."""
+    site = f"@{env('SiteUrl')}"
+    find, move = f"Find_PDF_for_{folder}", f"Move_PDF_to_{folder}"
+    return {
+        find: connector(SHAREPOINT, "GetFileMetadataByPath", {"dataset": site, "path": f"@{pdf_path()}"}, run_after),
+        move: connector(SHAREPOINT, "MoveFileAsync", {"dataset": site,
+            "parameters/sourceFileId": f"@outputs('{find}')?['body/Id']", "parameters/destinationDataset": site,
+            "parameters/destinationFolderPath": f"/Invoices/{folder}", "parameters/nameConflictBehavior": KEEP_BOTH}, after(find))}
+
+
+def moved_pdf_url(folder: str) -> str:
+    """The PDF's link after move_pdf, or the old link when the move failed."""
+    path = f"outputs('Move_PDF_to_{folder}')?['body/Path']"
+    return f"if(empty({path}), {ROW}?['zhisong_pdfurl'], concat({env('SiteUrl')}, replace(coalesce({path}, ''), ' ', '%20')))"
+
+
 def html(expression: str) -> str:
     """Escape text that came from an email or a PDF before it goes into a Teams message."""
     return f"replace(replace(string(coalesce({expression}, '')), '&', '&amp;'), '<', '&lt;')"
@@ -71,6 +121,10 @@ def channel_message(message: str, run_after: dict | None = None) -> dict:
     return connector(TEAMS, "PostMessageToConversation", {
         "poster": "Flow bot", "location": "Channel", "body/recipient/groupId": f"@{env('TeamId')}",
         "body/recipient/channelId": f"@{env('ChannelId')}", "body/messageBody": message}, run_after)
+
+
+def invoice_name() -> str:
+    return f"<b>@{{{html(ROW + "?['zhisong_invoicenumber']")}}}</b> from @{{{html(ROW + "?['zhisong_suppliername']")}}}"
 
 
 def child_trigger(title: str, description: str) -> dict:

@@ -14,11 +14,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from flows import common, intake, validation  # noqa: E402
+from flows import common, intake, posting, validation  # noqa: E402
 from setup.dataverse_setup import Dataverse  # noqa: E402
 from tools import envfile  # noqa: E402
 
-FLOWS = [validation, intake]  # child flows first: a parent can only call a flow that exists
+FLOWS = [posting, validation, intake]  # child flows first: a parent can only call a flow that exists
 CLOUD_FLOW, DEFINITION = 5, 1
 
 

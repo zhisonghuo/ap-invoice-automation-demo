@@ -77,7 +77,7 @@ def build() -> dict:
                 "amount": line("Amount", "valueCurrency", "amount")}}},
         "Invoice": {"type": "Compose", "runAfter": after("Invoice_lines"), "inputs": {
             "supplierName": text("VendorName"), "supplierTaxNumber": text("VendorTaxId"), "invoiceNumber": text("InvoiceId"),
-            "invoiceDate": f"@{F}?['InvoiceDate']?['valueDate']", "poNumber": text("PurchaseOrder"), "currency": "AUD",
+            "invoiceDate": f"@{F}?['InvoiceDate']?['valueDate']", "dueDate": f"@{F}?['DueDate']?['valueDate']", "poNumber": text("PurchaseOrder"), "currency": "AUD",
             "subtotal": amount("SubTotal"), "gst": amount("TotalTax"), "total": amount("InvoiceTotal"),
             "lines": "@body('Invoice_lines')",
             "fieldConfidence": {k: f"@{F}?['{v}']?['confidence']" for k, v in DI_FIELDS.items()}}},

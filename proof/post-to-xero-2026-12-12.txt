@@ -1,0 +1,27 @@
+# AP - Post to Xero: live test, 2026-12-12 (synthetic invoices, Xero Demo Company AU)
+
+Posted
+  T1 INV-1001   727.10  AUTHORISED, due 2026-12-15, PO-9001 BILLED, PDF in Xero identical to the original
+  T2 BCS-20417 1126.62  AUTHORISED, due 2026-12-16, PO-9002 BILLED, PDF in Xero identical to the original
+
+Run again
+  Already posted                          -> nothing happens, 1 bill
+  Stopped after the bill was created      -> finds the existing bill, finishes, 1 bill, 1 attachment
+  PDF missing, put right, run again       -> same bill, PDF attached, Posted
+  Why a lookup: Xero keeps an idempotency key for 6 minutes only, so the key alone is not enough.
+
+Not cleared for posting
+  T6 waiting for approval                 -> nothing happens, no bill
+
+Parked with a reason in the log and a Teams alert
+  Xero rejects the bill (HTTP 400)        -> Xero's own message shown; no bill
+  PO already billed                       -> no bill
+  No invoice number                       -> no bill
+  PO does not exist                       -> no bill
+  GST is not 10%                          -> no bill
+  PDF missing                             -> bill exists, alert says a later step failed
+
+Validation hands over a clean invoice     -> checked and posted without a person, in under a minute
+
+Throwaway bills were voided and the throwaway PO and rows deleted.
+Not tested: Xero rate limiting (429) and a network drop in the middle of CreateBill from the flow.

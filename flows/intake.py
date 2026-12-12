@@ -1,13 +1,15 @@
 """AP - Invoice intake: shared mailbox -> SharePoint -> Document Intelligence -> Dataverse."""
 from __future__ import annotations
 
-from flows.common import DATAVERSE, after, clientdata, connector, env, log_row, status
+from flows import validation
+from flows.common import DATAVERSE, HIDE_INPUTS, RETRY, after, clientdata, connector, env, log_row, run_child, status
 
 NAME = "AP - Invoice intake"
 DESCRIPTION = "Reads PDF invoices from the shared mailbox, extracts the fields and creates one invoice row per PDF."
 DI_VERSION = "2024-11-30"
 PDF = "items('For_each_PDF')"
 F = "outputs('Fields')"
+EXISTING = "outputs('Find_existing_row')?['body/value']?[0]"
 RECEIVED = "triggerOutputs()?['body/receivedDateTime']"
 # contract field -> Document Intelligence field; the six the LOW_CONFIDENCE rule checks, plus the name
 DI_FIELDS = {"supplierTaxNumber": "VendorTaxId", "invoiceNumber": "InvoiceId", "invoiceDate": "InvoiceDate",
@@ -16,6 +18,14 @@ DI_FIELDS = {"supplierTaxNumber": "VendorTaxId", "invoiceNumber": "InvoiceId", "
 
 def text(field: str) -> str:
     return f"@coalesce({F}?['{field}']?['valueString'], {F}?['{field}']?['content'])"
+
+
+def digits(expression: str) -> str:
+    """ABN without spaces, dashes or an 'ABN' label, so that the duplicate check can filter on it."""
+    out = f"toUpper(coalesce({expression}, ''))"
+    for char in ("ABN", " ", "-", ":", "."):
+        out = f"replace({out}, '{char}', '')"
+    return out
 
 
 def amount(field: str) -> str:
@@ -35,8 +45,6 @@ def build() -> dict:
 
     di = env("DiEndpoint")
     key_header = {"Ocp-Apim-Subscription-Key": f"@{env('DiKey')}"}
-    secure = {"runtimeConfiguration": {"secureData": {"properties": ["inputs"]}}}
-    retry = {"type": "exponential", "count": 3, "interval": "PT5S"}
 
     extract = {
         "Save_PDF_to_Inbox": connector("shared_sharepointonline", "CreateFile", {
@@ -48,15 +56,15 @@ def build() -> dict:
         "Start_reading_the_PDF": {"type": "Http", "runAfter": after("Save_PDF_to_Inbox"), "inputs": {
             "method": "POST", "headers": {**key_header, "Content-Type": "application/json"},
             "uri": f"@{{{di}}}@{{if(endsWith({di}, '/'), '', '/')}}documentintelligence/documentModels/prebuilt-invoice:analyze?api-version={DI_VERSION}",
-            "body": {"base64Source": f"@{PDF}?['contentBytes']"}, "retryPolicy": retry},
-            "operationOptions": "DisableAsyncPattern", **secure},
+            "body": {"base64Source": f"@{PDF}?['contentBytes']"}, "retryPolicy": RETRY},
+            "operationOptions": "DisableAsyncPattern", **HIDE_INPUTS},
         "Wait_for_the_result": {"type": "Until", "runAfter": after("Start_reading_the_PDF"),
             "expression": "@contains(createArray('succeeded', 'failed'), coalesce(body('Get_result')?['status'], 'running'))",
             "limit": {"count": 20, "timeout": "PT3M"}, "actions": {
                 "Wait_5_seconds": {"type": "Wait", "runAfter": {}, "inputs": {"interval": {"count": 5, "unit": "Second"}}},
                 "Get_result": {"type": "Http", "runAfter": after("Wait_5_seconds"), "inputs": {
                     "method": "GET", "uri": "@{outputs('Start_reading_the_PDF')?['headers']?['Operation-Location']}",
-                    "headers": key_header, "retryPolicy": retry}, **secure}}},
+                    "headers": key_header, "retryPolicy": RETRY}, **HIDE_INPUTS}}},
         # No ?[] here on purpose: no result means this fails and the failure is logged.
         "Fields": {"type": "Compose", "runAfter": after("Wait_for_the_result"),
                    "inputs": "@body('Get_result')['analyzeResult']['documents'][0]['fields']"},
@@ -79,8 +87,9 @@ def build() -> dict:
             "entityName": "zhisong_invoices",
             "item/zhisong_name": "@{coalesce(outputs('Invoice')?['supplierName'], 'Unknown supplier')} - @{coalesce(outputs('Invoice')?['invoiceNumber'], 'no number')}",
             **{f"item/zhisong_{col}": f"@outputs('Invoice')?['{field}']" for col, field in {
-                "suppliername": "supplierName", "suppliertaxnumber": "supplierTaxNumber", "invoicenumber": "invoiceNumber",
+                "suppliername": "supplierName", "invoicenumber": "invoiceNumber",
                 "invoicedate": "invoiceDate", "ponumber": "poNumber", "subtotal": "subtotal", "gst": "gst", "total": "total"}.items()},
+            "item/zhisong_suppliertaxnumber": f"@{digits("outputs('Invoice')?['supplierTaxNumber']")}",
             "item/zhisong_status": status("Received"), "item/zhisong_minconfidence": "@outputs('Lowest_confidence')",
             "item/zhisong_extractedjson": "@{string(outputs('Invoice'))}", "item/zhisong_intakekey": "@outputs('Intake_key')",
             "item/zhisong_pdfurl": f"@{{{env('SiteUrl')}}}@{{replace(outputs('Save_PDF_to_Inbox')?['body/Path'], ' ', '%20')}}"},
@@ -101,6 +110,13 @@ def build() -> dict:
                 "Read_the_invoice": {"type": "Scope", "runAfter": {}, "actions": extract},
                 "Log_reading_failed": log_row("Extracted", "Failed", run_after=after("Read_the_invoice", on=("Failed", "TimedOut")),
                     actor="@triggerOutputs()?['body/from']", comment=f"Could not read @{{{PDF}?['name']}}. See the flow run for the reason.")}},
+        # A new row, or a row from an earlier run that was never validated (so a re-run can continue).
+        "Row_to_validate": {"type": "Compose", "runAfter": after("Only_if_this_PDF_is_new"), "inputs":
+            "@coalesce(outputs('Create_invoice_row')?['body/zhisong_invoiceid'], "
+            f"if(equals({EXISTING}?['zhisong_status'], {status('Received')}), {EXISTING}?['zhisong_invoiceid'], ''), '')"},
+        "If_there_is_a_row": {"type": "If", "runAfter": after("Row_to_validate"),
+            "expression": {"not": {"equals": ["@outputs('Row_to_validate')", ""]}}, "else": {"actions": {}},
+            "actions": {"Validate_invoice": run_child(validation.FLOW_ID, "@outputs('Row_to_validate')")}},
     }
 
     actions = {

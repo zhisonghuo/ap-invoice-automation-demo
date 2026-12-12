@@ -14,17 +14,25 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from flows import common, intake  # noqa: E402
+from flows import common, intake, validation  # noqa: E402
 from setup.dataverse_setup import Dataverse  # noqa: E402
 from tools import envfile  # noqa: E402
 
-FLOWS = [intake]
+FLOWS = [validation, intake]  # child flows first: a parent can only call a flow that exists
 CLOUD_FLOW, DEFINITION = 5, 1
 
 
 def quoted(value: str) -> str:
     from urllib.parse import quote
     return quote("'" + value.replace("'", "''") + "'")
+
+
+def connector_bind(dv: Dataverse, api: str) -> dict:
+    """A custom connector's connection reference also points at the connector record."""
+    if api != common.XERO:
+        return {}
+    row = dv.get_all("connectors?$select=connectorid&$filter=name%20eq%20'zhisong_XeroAccounting'")[0]
+    return {"CustomConnectorId@odata.bind": f"/connectors({row['connectorid']})"}
 
 
 def ensure_connection_references(dv: Dataverse, env: dict[str, str]) -> None:
@@ -36,7 +44,8 @@ def ensure_connection_references(dv: Dataverse, env: dict[str, str]) -> None:
         body = {"connectionid": env[key]}
         if not rows:
             dv.call("POST", "connectionreferences", {**body, "connectionreferencelogicalname": logical.lower(),
-                    "connectionreferencedisplayname": display, "connectorid": f"/providers/Microsoft.PowerApps/apis/{api}"}, solution=True)
+                    "connectionreferencedisplayname": display, "connectorid": f"/providers/Microsoft.PowerApps/apis/{env['XERO_API_NAME'] if api == common.XERO else api}",
+                    **connector_bind(dv, api)}, solution=True)
             print(f"created: connection reference {display}")
         elif rows[0]["connectionid"] != env[key]:
             dv.call("PATCH", f"connectionreferences({rows[0]['connectionreferenceid']})", body, solution=True)
@@ -54,14 +63,16 @@ def set_state(dv: Dataverse, flow_id: str, on: bool) -> None:
     dv.call("PATCH", f"workflows({flow_id})", {"statecode": 1 if on else 0, "statuscode": 2 if on else 1})
 
 
-def deploy(dv: Dataverse, module) -> None:
-    body = {"clientdata": json.dumps(module.build()), "description": module.DESCRIPTION}
+def deploy(dv: Dataverse, module, env: dict[str, str]) -> None:
+    definition = json.dumps(module.build()).replace(common.XERO_API, env.get("XERO_API_NAME", ""))
+    body = {"clientdata": definition, "description": module.DESCRIPTION}
     row = find_flow(dv, module.NAME)
     if row:
         dv.call("PATCH", f"workflows({row['workflowid']})", body, solution=True)
     else:
         dv.call("POST", "workflows", {**body, "category": CLOUD_FLOW, "type": DEFINITION, "name": module.NAME,
-                                      "primaryentity": "none"}, solution=True)
+                                      "primaryentity": "none",
+                                      **({"workflowid": module.FLOW_ID} if hasattr(module, "FLOW_ID") else {})}, solution=True)
         row = find_flow(dv, module.NAME)
         print(f"created: flow {module.NAME}")
     set_state(dv, row["workflowid"], True)
@@ -83,7 +94,7 @@ def main() -> int:
         return 0
     ensure_connection_references(dv, env)
     for module in FLOWS:
-        deploy(dv, module)
+        deploy(dv, module, env)
     return 0
 
 

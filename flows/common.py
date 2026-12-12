@@ -9,8 +9,13 @@ CONNECTORS = {
     "shared_sharepointonline": ("zhisong_apsharepoint", "AP Invoice - SharePoint", "CONN_SHAREPOINT"),
     "shared_commondataserviceforapps": ("zhisong_apdataverse", "AP Invoice - Dataverse", "CONN_DATAVERSE"),
     "shared_teams": ("zhisong_apteams", "AP Invoice - Teams", "CONN_TEAMS"),
+    "shared_xero": ("zhisong_apxero", "AP Invoice - Xero", "CONN_XERO"),
 }
-DATAVERSE = "shared_commondataserviceforapps"
+OUTLOOK, SHAREPOINT, DATAVERSE, TEAMS, XERO = CONNECTORS
+# The custom connector's API name differs per environment: flows/deploy.py fills it in from .env.
+XERO_API = "{{XERO_API_NAME}}"
+RETRY = {"type": "exponential", "count": 3, "interval": "PT5S"}
+HIDE_INPUTS = {"runtimeConfiguration": {"secureData": {"properties": ["inputs"]}}}  # keys stay out of the run history
 ENV_BY_NAME = {v.name: v for v in ENV_VARS}
 FLOW_TYPES = {"text": "String", "number": "Float", "yesno": "Bool"}
 
@@ -38,9 +43,13 @@ def after(*names: str, on: tuple[str, ...] = ("Succeeded",)) -> dict:
     return {n: list(on) for n in names}
 
 
+def api_name(api: str) -> str:
+    return XERO_API if api == XERO else api
+
+
 def connector(api: str, operation: str, parameters: dict, run_after: dict | None = None, **extra) -> dict:
     return {"type": "OpenApiConnection", "runAfter": run_after or {}, "inputs": {
-        "host": {"connectionName": api, "operationId": operation, "apiId": f"/providers/Microsoft.PowerApps/apis/{api}"},
+        "host": {"connectionName": api, "operationId": operation, "apiId": f"/providers/Microsoft.PowerApps/apis/{api_name(api)}"},
         "parameters": parameters, "authentication": "@parameters('$authentication')"}, **extra}
 
 
@@ -53,6 +62,36 @@ def log_row(step_name: str, outcome: str, *, invoice_id: str | None = None, run_
     return connector(DATAVERSE, "CreateRecord", {"entityName": "zhisong_invoicedecisionlogs", **item}, run_after)
 
 
+def html(expression: str) -> str:
+    """Escape text that came from an email or a PDF before it goes into a Teams message."""
+    return f"replace(replace(string(coalesce({expression}, '')), '&', '&amp;'), '<', '&lt;')"
+
+
+def channel_message(message: str, run_after: dict | None = None) -> dict:
+    return connector(TEAMS, "PostMessageToConversation", {
+        "poster": "Flow bot", "location": "Channel", "body/recipient/groupId": f"@{env('TeamId')}",
+        "body/recipient/channelId": f"@{env('ChannelId')}", "body/messageBody": message}, run_after)
+
+
+def child_trigger(title: str, description: str) -> dict:
+    """Manual trigger with one text input; read it with triggerBody()?['text']."""
+    return {"manual": {"type": "Request", "kind": "Button", "inputs": {"schema": {"type": "object", "required": ["text"], "properties": {
+        "text": {"title": title, "type": "string", "description": description,
+                 "x-ms-dynamically-added": True, "x-ms-content-hint": "TEXT"}}}}}}
+
+
+def respond() -> dict:
+    """Answer the calling flow straight away; the steps after this keep running."""
+    return {"type": "Response", "kind": "PowerApp", "runAfter": {}, "inputs": {
+        "statusCode": 200, "body": {"result": "accepted"}, "schema": {"type": "object", "properties": {
+            "result": {"title": "result", "type": "string", "x-ms-dynamically-added": True}}}}}
+
+
+def run_child(flow_id: str, invoice_id: str, run_after: dict | None = None) -> dict:
+    return {"type": "Workflow", "runAfter": run_after or {}, "inputs": {
+        "host": {"workflowReferenceName": flow_id}, "body": {"text": invoice_id}}}
+
+
 def clientdata(triggers: dict, actions: dict, connectors: list[str], env_vars: list[str]) -> dict:
     parameters = {"$connections": {"defaultValue": {}, "type": "Object"},
                   "$authentication": {"defaultValue": {}, "type": "SecureObject"}}
@@ -60,7 +99,7 @@ def clientdata(triggers: dict, actions: dict, connectors: list[str], env_vars: l
         v = ENV_BY_NAME[name]
         parameters[env_param(name)] = {"type": FLOW_TYPES[v.kind], "metadata": {"schemaName": v.schema_name, "description": v.description or ""}}
     refs = {api: {"runtimeSource": "embedded", "connection": {"connectionReferenceLogicalName": CONNECTORS[api][0]},
-                  "api": {"name": api}} for api in connectors}
+                  "api": {"name": api_name(api)}} for api in connectors}
     return {"properties": {"connectionReferences": refs, "definition": {
         "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
         "contentVersion": "1.0.0.0", "parameters": parameters, "triggers": triggers, "actions": actions}},

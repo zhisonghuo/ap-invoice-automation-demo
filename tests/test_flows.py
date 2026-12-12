@@ -4,10 +4,10 @@ import re
 
 import pytest
 
-from flows import common, intake
+from flows import common, intake, validation
 from setup import dataverse_setup as ds
 
-FLOWS = {intake.NAME: intake.build()}
+FLOWS = {m.NAME: m.build() for m in (intake, validation)}
 
 
 def walk(actions, scope=()):
@@ -58,7 +58,8 @@ def test_http_calls_hide_their_inputs_and_keys_are_parameters(definition):
     for name, a, _ in walk(definition["actions"]):
         if a["type"] == "Http":
             assert a["runtimeConfiguration"]["secureData"]["properties"] == ["inputs"], name
-            assert a["inputs"]["headers"]["Ocp-Apim-Subscription-Key"].startswith("@parameters("), name
+            keys = [v for k, v in a["inputs"]["headers"].items() if k in ("Ocp-Apim-Subscription-Key", "x-functions-key")]
+            assert len(keys) == 1 and keys[0].startswith("@parameters("), name
 
 
 def test_only_connection_references_are_used():
@@ -87,3 +88,56 @@ def test_waits_are_at_least_5_seconds(definition):
     for name, a, _ in walk(definition["actions"]):
         if a["type"] == "Wait" and a["inputs"]["interval"]["unit"] == "Second":
             assert a["inputs"]["interval"]["count"] >= 5, name
+
+
+def actions_of(module):
+    return {n: a for n, a, _ in walk(FLOWS[module.NAME]["properties"]["definition"]["actions"])}
+
+
+def test_child_flows_use_embedded_connections_and_answer_first():
+    """A caller gives up after 120 seconds, so the child answers before the slow work starts."""
+    flow = FLOWS[validation.NAME]["properties"]
+    assert flow["definition"]["triggers"]["manual"]["kind"] == "Button"
+    assert all(r["runtimeSource"] == "embedded" for r in flow["connectionReferences"].values())
+    assert flow["definition"]["actions"]["Respond"]["runAfter"] == {}
+
+
+def test_intake_calls_validation_for_new_and_waiting_rows():
+    a = actions_of(intake)
+    assert a["Validate_invoice"]["inputs"]["host"]["workflowReferenceName"] == validation.FLOW_ID
+    assert str(common.status("Received")) in a["Row_to_validate"]["inputs"]
+
+
+def test_rules_request_matches_the_contract():
+    from ap_rules.rules import DEFAULTS
+    a = actions_of(validation)
+    body = a["Ask_the_rules_engine"]["inputs"]["body"]
+    assert set(body) == {"invoice", "po", "itemPrices", "priorInvoices", "settings"}
+    assert set(body["settings"]) == set(DEFAULTS)
+    assert set(a["PO_lines"]["inputs"]["select"]) == {"itemCode", "description", "quantity", "unitPrice"}
+    prior = {"supplierTaxNumber", "invoiceNumber", "total", "invoiceDate", "status"}
+    assert set(a["Earlier_in_Dataverse"]["inputs"]["select"]) == prior
+    assert set(a["Earlier_in_Xero"]["inputs"]["select"]) == prior
+
+
+def test_only_a_404_means_the_po_does_not_exist():
+    """Any other Xero error must fail the step, not turn into PO_NOT_FOUND."""
+    po = actions_of(validation)["PO"]
+    assert po["runAfter"] == {"Has_PO_number": ["Succeeded", "Failed"]}
+    assert "404" in po["inputs"] and "['body']['PurchaseOrders'][0]" in po["inputs"]
+
+
+def test_duplicate_check_only_looks_at_earlier_invoices():
+    f = actions_of(validation)["Earlier_invoices"]["inputs"]["parameters"]["$filter"]
+    assert "createdon le " in f and "zhisong_invoiceid ne " in f
+    assert f"zhisong_status ne {common.status('Rejected')}" in f
+    assert f"zhisong_status ne {common.status('Query sent')}" in f  # a corrected invoice keeps its number
+
+
+def test_unreadable_invoices_do_not_share_a_duplicate_key():
+    key = actions_of(validation)["Save_decision"]["inputs"]["parameters"]["item/zhisong_idempotencykey"]
+    assert "empty(" in key and "zhisong_invoiceid" in key
+
+
+def test_teams_messages_escape_supplier_text():
+    assert common.html("x") == "replace(replace(string(coalesce(x, '')), '&', '&amp;'), '<', '&lt;')"

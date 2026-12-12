@@ -14,11 +14,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from flows import approval, common, intake, posting, recheck, validation  # noqa: E402
+from flows import approval, common, intake, posting, query, recheck, validation  # noqa: E402
 from setup.dataverse_setup import Dataverse  # noqa: E402
 from tools import envfile  # noqa: E402
 
-FLOWS = [posting, approval, validation, recheck, intake]  # a flow must be on before another flow can call it
+FLOWS = [posting, query, approval, validation, recheck, intake]  # a flow must be on before another flow can call it
 CLOUD_FLOW, DEFINITION = 5, 1
 
 

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from flows import validation
-from flows.common import DATAVERSE, HIDE_INPUTS, RETRY, after, clientdata, connector, env, log_row, run_child, status
+from flows.common import DATAVERSE, HIDE_INPUTS, RETRY, after, clientdata, connector, digits, env, log_row, run_child, status
 
 NAME = "AP - Invoice intake"
 DESCRIPTION = "Reads PDF invoices from the shared mailbox, extracts the fields and creates one invoice row per PDF."
@@ -18,14 +18,6 @@ DI_FIELDS = {"supplierTaxNumber": "VendorTaxId", "invoiceNumber": "InvoiceId", "
 
 def text(field: str) -> str:
     return f"@coalesce({F}?['{field}']?['valueString'], {F}?['{field}']?['content'])"
-
-
-def digits(expression: str) -> str:
-    """ABN without spaces, dashes or an 'ABN' label, so that the duplicate check can filter on it."""
-    out = f"toUpper(coalesce({expression}, ''))"
-    for char in ("ABN", " ", "-", ":", "."):
-        out = f"replace({out}, '{char}', '')"
-    return out
 
 
 def amount(field: str) -> str:

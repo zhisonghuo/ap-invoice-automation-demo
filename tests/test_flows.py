@@ -4,10 +4,10 @@ import re
 
 import pytest
 
-from flows import approval, common, deploy, intake, posting, recheck, validation
+from flows import approval, common, deploy, intake, posting, query, recheck, validation
 from setup import dataverse_setup as ds
 
-FLOWS = {m.NAME: m.build() for m in (intake, validation, approval, posting, recheck)}
+FLOWS = {m.NAME: m.build() for m in (intake, validation, approval, posting, recheck, query)}
 
 
 def walk(actions, scope=()):
@@ -96,7 +96,7 @@ def actions_of(module):
     return {n: a for n, a, _ in walk(FLOWS[module.NAME]["properties"]["definition"]["actions"])}
 
 
-@pytest.mark.parametrize("child", [validation, approval, posting], ids=lambda m: m.NAME)
+@pytest.mark.parametrize("child", [validation, approval, posting, query], ids=lambda m: m.NAME)
 def test_child_flows_use_embedded_connections_and_answer_first(child):
     """A caller gives up after 120 seconds, so the child answers before the slow work starts."""
     flow = FLOWS[child.NAME]["properties"]
@@ -383,3 +383,87 @@ def test_an_abn_with_spaces_is_not_a_correction():
     read = "outputs('Invoice_data')?['supplierTaxNumber']"
     typed = "replace(trim(coalesce(variables('Answer')?['data']?['supplierTaxNumber'], '')), ' ', '')"
     assert values["supplierTaxNumber"] == f"@if(or(empty({typed}), equals({typed}, replace(string(coalesce({read}, '')), ' ', ''))), {read}, {typed})"
+
+
+# --- supplier query flow -------------------------------------------------------------------------
+
+def test_reject_and_query_tell_the_supplier():
+    a = actions_of(approval)
+    for name in ("Tell_the_supplier", "Ask_the_supplier"):
+        assert a[name]["inputs"]["host"]["workflowReferenceName"] == query.FLOW_ID
+    assert a["Ask_the_supplier"]["runAfter"] == {"Log_query_requested": ["Succeeded"]}
+
+
+def test_nothing_is_sent_without_a_person():
+    a = actions_of(query)
+    assert a["Send_or_not"]["expression"] == {"equals": ["@outputs('Check_the_email')?['body']?['data']?['decision']", "send"]}
+    assert set(a["Send_or_not"]["actions"]) >= {"Send_the_email", "Log_sent"}
+    assert sum(x["type"] == "OpenApiConnection" and x["inputs"]["host"]["operationId"].startswith("SharedMailboxSendEmail")
+               for m in (intake, validation, approval, posting, recheck, query) for x in actions_of(m).values()) == 1
+
+
+def test_supplier_address_comes_from_xero():
+    """Never from the invoice: a false invoice would carry a false address."""
+    to = next(e for e in approval.elements(query.card()) if e.get("id") == "to")
+    assert to["value"] == "@coalesce(outputs('Find_supplier')?['body']?['Contacts']?[0]?['EmailAddress'], '')"
+    # If Xero does not answer, the officer still gets the card and types the address.
+    assert actions_of(query)["Message"]["runAfter"] == {"Find_supplier": ["Succeeded", "Failed"]}
+
+
+def test_a_missing_or_broken_draft_still_reaches_the_officer():
+    a = actions_of(query)
+    assert set(a["Draft"]["runAfter"]["Read_the_answer"]) == {"Succeeded", "Failed", "Skipped", "TimedOut"}
+    assert "fromAgent" in a["Draft"]["inputs"]
+
+
+def test_agent_message_matches_the_instructions():
+    from setup import agent_setup
+    text = agent_setup.INSTRUCTIONS.read_text(encoding="utf-8")
+    for field in query.message():
+        assert field in text, field
+    assert "{" not in text  # Copilot Studio reads braces in instructions as variables
+
+
+def test_the_agent_knows_every_reason_code():
+    from setup import agent_setup
+    import ap_rules.rules as rules, inspect
+    codes = set(re.findall(r'reason\("([A-Z_]+)"', inspect.getsource(rules))) - {"DUPLICATE"}  # duplicates are rejected without an email
+    text = agent_setup.INSTRUCTIONS.read_text(encoding="utf-8")
+    assert len(codes) == 9 and all(f"- {code}:" in text for code in codes)
+
+
+def test_email_text_is_escaped_and_keeps_its_lines():
+    body = actions_of(query)["Send_the_email"]["inputs"]["parameters"]["emailMessage/Body"]
+    assert "'&lt;'" in body and "'<br>'" in body
+
+
+def test_an_unsent_query_goes_back_to_the_approver():
+    a = actions_of(query)
+    assert a["Back_to_the_approver"]["inputs"]["parameters"]["item/zhisong_status"] == common.status("Received")
+    assert a["Save_query_sent"]["inputs"]["parameters"]["item/zhisong_status"] == common.status("Query sent")
+
+
+def test_discard_works_with_empty_boxes():
+    discard = next(x for x in query.card()["actions"] if x["title"] == "Discard")
+    assert discard["associatedInputs"] == "none"
+
+
+def test_agent_evaluation_cases():
+    """Copilot Studio accepts 1,000 characters per question. The cases must look like the flow's real messages."""
+    import csv
+    from pathlib import Path
+    rows = list(csv.DictReader((Path(__file__).parent.parent / "test-set" / "agent_eval.csv").open(encoding="utf-8")))
+    assert len(rows) == 8 and list(rows[0]) == ["Question", "Expected response"]
+    seen = set()
+    for r in rows:
+        assert len(r["Question"]) <= 1000
+        message = json.loads(r["Question"])
+        assert set(message) == set(query.message())
+        seen |= {p.split(":")[0] for p in message["problems"]}
+    assert len(seen) == 9
+
+
+def test_a_corrected_abn_is_saved_as_digits_like_intake_does():
+    """Posting compares the saved number with Xero. With spaces it looked like another supplier's."""
+    saved = actions_of(approval)["Save_correction"]["inputs"]["parameters"]["item/zhisong_suppliertaxnumber"]
+    assert saved == f"@{common.digits("outputs('New_values')?['supplierTaxNumber']")}"

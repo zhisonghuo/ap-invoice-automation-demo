@@ -1,0 +1,29 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "msteams": { "width": "Full" },
+  "body": [
+    { "type": "TextBlock", "text": "{{heading}}", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "{{supplier}} · invoice {{invoiceNumber}} · {{total}} {{currency}}", "wrap": true, "spacing": "None" },
+    {
+      "type": "Container", "style": "warning", "spacing": "Medium",
+      "items": [
+        { "type": "TextBlock", "text": "{{decisionLine}}", "wrap": true },
+        { "type": "TextBlock", "text": "{{reasons}}", "wrap": true, "spacing": "Small" }
+      ]
+    },
+    { "type": "TextBlock", "text": "{{draftNote}}", "wrap": true, "isSubtle": true, "spacing": "Medium" },
+    {
+      "type": "Input.Text", "id": "to", "label": "To (address from the supplier's record in Xero)", "value": "{{to}}", "maxLength": 300,
+      "isRequired": true, "regex": "^[^@\\s,;]+@[^@\\s,;]+\\.[^@\\s,;]+$", "errorMessage": "Enter one email address"
+    },
+    { "type": "Input.Text", "id": "subject", "label": "Subject", "value": "{{subject}}", "maxLength": 250, "isRequired": true, "errorMessage": "Enter a subject" },
+    { "type": "Input.Text", "id": "body", "label": "Message", "value": "{{body}}", "isMultiline": true, "maxLength": 3500, "isRequired": true, "errorMessage": "Enter a message" }
+  ],
+  "actions": [
+    { "type": "Action.Submit", "title": "Send", "style": "positive", "data": { "decision": "send" } },
+    { "type": "Action.Submit", "title": "Discard", "associatedInputs": "none", "data": { "decision": "discard" } },
+    { "type": "Action.OpenUrl", "title": "Open PDF", "url": "{{pdf}}" }
+  ]
+}

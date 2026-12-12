@@ -12,8 +12,9 @@ CONNECTORS = {
     "shared_commondataserviceforapps": ("zhisong_apdataverse", "AP Invoice - Dataverse", "CONN_DATAVERSE"),
     "shared_teams": ("zhisong_apteams", "AP Invoice - Teams", "CONN_TEAMS"),
     "shared_xero": ("zhisong_apxero", "AP Invoice - Xero", "CONN_XERO"),
+    "shared_microsoftcopilotstudio": ("zhisong_apcopilot", "AP Invoice - Copilot Studio", "CONN_COPILOT"),
 }
-OUTLOOK, SHAREPOINT, DATAVERSE, TEAMS, XERO = CONNECTORS
+OUTLOOK, SHAREPOINT, DATAVERSE, TEAMS, XERO, COPILOT = CONNECTORS
 # The custom connector's API name differs per environment: flows/deploy.py fills it in from .env.
 XERO_API = "{{XERO_API_NAME}}"
 RETRY = {"type": "exponential", "count": 3, "interval": "PT5S"}
@@ -91,6 +92,14 @@ def xero(operation: str, parameters: dict, run_after: dict | None = None) -> dic
     action = connector(XERO, operation, parameters, run_after)
     action["inputs"]["retryPolicy"] = RETRY
     return action
+
+
+def digits(expression: str) -> str:
+    """ABN without spaces, dashes or an 'ABN' label, so that the duplicate check can filter on it."""
+    out = f"toUpper(coalesce({expression}, ''))"
+    for char in ("ABN", " ", "-", ":", "."):
+        out = f"replace({out}, '{char}', '')"
+    return out
 
 
 def supplier_filter() -> str:

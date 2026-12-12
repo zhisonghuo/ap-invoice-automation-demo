@@ -2,16 +2,16 @@
 
 Approve       -> post to Xero
 Correct       -> save the new values and check the invoice again (nothing corrected by hand skips the rules)
-Reject, Query -> record the decision
+Reject, Query -> record the decision; AP - Supplier query writes to the supplier
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from flows import posting
+from flows import posting, query
 from flows.common import (DATAVERSE, ROW, ROW_ID, SHAREPOINT, TEAMS, XERO, after, ask_in_teams, channel_message, child_trigger,
-                          clientdata, connector, env, fill, invoice_name, invoice_row, item, log_row, move_pdf, moved_pdf_url,
+                          clientdata, connector, digits, env, fill, invoice_name, invoice_row, item, log_row, move_pdf, moved_pdf_url,
                           plain, po_number_to_look_up, respond, run_child, status, step, update_row, xero)
 
 NAME = "AP - Exception approval"
@@ -217,7 +217,7 @@ def decision_steps() -> dict:
         "Save_correction": update_row({
             "status": status("Received"), "extractedjson": f"@{{string({corrected})}}",
             "ponumber": "@outputs('New_values')?['poNumber']", "invoicenumber": "@outputs('New_values')?['invoiceNumber']",
-            "suppliertaxnumber": "@outputs('New_values')?['supplierTaxNumber']", "invoicedate": "@outputs('New_values')?['invoiceDate']"}, after("Log_corrected")),
+            "suppliertaxnumber": f"@{digits("outputs('New_values')?['supplierTaxNumber']")}", "invoicedate": "@outputs('New_values')?['invoiceDate']"}, after("Log_corrected")),
         "Log_corrected": log_row("Corrected", "Checked again", invoice_id=ROW_ID,
                                  changes="@{string(body('Changes'))}", **said),
     }
@@ -231,8 +231,11 @@ def decision_steps() -> dict:
         "Log_rejected": log_row("Rejected", "Rejected", invoice_id=ROW_ID, run_after=after("Save_rejected"), **said),
         **move_pdf("Rejected", after("Log_rejected")),
         "Save_new_PDF_link": update_row({"pdfurl": f"@{moved_pdf_url('Rejected')}"}, after("Move_PDF_to_Rejected")),
+        # The supplier is told even when the PDF could not be moved.
+        "Tell_the_supplier": run_child(query.FLOW_ID, f"@{ROW_ID}", after("Save_new_PDF_link", on=ANY)),
     }
-    query = {"Log_query_requested": log_row("Query requested", "Query supplier", invoice_id=ROW_ID, **said)}
+    ask_supplier = {"Log_query_requested": log_row("Query requested", "Query supplier", invoice_id=ROW_ID, **said),
+                    "Ask_the_supplier": run_child(query.FLOW_ID, f"@{ROW_ID}", after("Log_query_requested"))}
     decision = f"@{DATA}?['decision']"
     return {
         "New_values": {"type": "Compose", "runAfter": {}, "inputs": {f: new_value(f) for f in EDITABLE}},
@@ -246,7 +249,7 @@ def decision_steps() -> dict:
                 {"and": [{"equals": [decision, "approve"]}, {"greater": ["@length(body('Changes'))", 0]}]}]},
             "else": {"actions": {"Decision": {"type": "Switch", "runAfter": {}, "expression": decision, "default": {"actions": {}}, "cases": {
                 "Approve": {"case": "approve", "actions": approve}, "Reject": {"case": "reject", "actions": reject},
-                "Query": {"case": "query", "actions": query}}}}}},
+                "Query": {"case": "query", "actions": ask_supplier}}}}}},
     }
 
 

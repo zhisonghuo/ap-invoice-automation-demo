@@ -21,6 +21,7 @@ def test_operations_are_exactly_the_planned_ones():
         "GetConnections": ("get", "/connections"),
         "GetPurchaseOrderByNumber": ("get", "/api.xro/2.0/PurchaseOrders/{PurchaseOrder}"),
         "GetContact": ("get", "/api.xro/2.0/Contacts/{ContactID}"),
+        "FindContacts": ("get", "/api.xro/2.0/Contacts"),
         "GetItems": ("get", "/api.xro/2.0/Items"),
         "FindInvoices": ("get", "/api.xro/2.0/Invoices"),
         "CreateBill": ("put", "/api.xro/2.0/Invoices"),

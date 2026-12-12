@@ -1,10 +1,10 @@
 """AP - Validate invoice (child flow): Xero + earlier invoices -> rules engine -> decision and routing."""
 from __future__ import annotations
 
-from flows import posting
+from flows import approval, posting
 from flows.common import (DATAVERSE, HIDE_INPUTS, RETRY, ROW, ROW_ID, SHAREPOINT, TEAMS, XERO, after, channel_message, child_trigger,
                           clientdata, connector, env, html, invoice_name, invoice_row, item, json_key, log_row, move_pdf,
-                          moved_pdf_url, respond, run_child, status, update_row, xero)
+                          moved_pdf_url, po_number_to_look_up, respond, run_child, status, supplier_filter, update_row, xero)
 
 NAME = "AP - Validate invoice"
 DESCRIPTION = "Checks one invoice against its Xero purchase order and earlier invoices, then records and routes the decision."
@@ -13,21 +13,19 @@ FLOW_ID = "6f0c2c1e-5a0b-4c57-9d3e-2b1a7e9c1101"  # fixed, so that other flows c
 INV = "outputs('Invoice_data')"
 PO = "outputs('PO')"
 CONTACT = "outputs('Get_supplier')?['body']?['Contacts']?[0]"
+SUPPLIER_NAME = f"coalesce(outputs('Find_supplier')?['body']?['Contacts']?[0]?['Name'], {ROW}?['zhisong_suppliername'])"
 DECISION = "body('Ask_the_rules_engine')"
 STATUS_LABEL = "zhisong_status@OData.Community.Display.V1.FormattedValue"
 SETTINGS = {"minConfidence": "MinConfidence", "priceTolerancePct": "PriceTolerancePct", "duplicateWindowDays": "DuplicateWindowDays",
             "gstRate": "GstRate", "gstRoundingTolerance": "GstRoundingTolerance", "approverLimit": "ApproverLimit"}
-NOT_IN_A_XERO_URL = "?%*<>"  # Xero answers 500 instead of 404 when a PO number contains one of these
 
 
 def build() -> dict:
-    printed = f"coalesce({INV}?['poNumber'], '')"
     number = "outputs('PO_number_to_look_up')"
-    unusable = ", ".join(f"contains({printed}, '{char}')" for char in NOT_IN_A_XERO_URL)
     check = {
         "Invoice_data": {"type": "Compose", "runAfter": {}, "inputs": f"@json({ROW}?['zhisong_extractedjson'])"},
         # Empty when there is no usable number: the rules engine then reports PO_NOT_FOUND and a person decides.
-        "PO_number_to_look_up": {"type": "Compose", "runAfter": after("Invoice_data"), "inputs": f"@if(or({unusable}), '', {printed})"},
+        "PO_number_to_look_up": {"type": "Compose", "runAfter": after("Invoice_data"), "inputs": po_number_to_look_up(INV)},
         "Has_PO_number": {"type": "If", "runAfter": after("PO_number_to_look_up"),
             "expression": {"not": {"equals": [f"@empty({number})", True]}}, "else": {"actions": {}},
             "actions": {"Get_PO": xero("GetPurchaseOrderByNumber", {"PurchaseOrder": f"@{number}"})}},
@@ -51,7 +49,9 @@ def build() -> dict:
             "from": "@coalesce(outputs('Get_supplier_bills')?['body']?['Invoices'], json('[]'))", "select": {
                 "supplierTaxNumber": f"@{CONTACT}?['TaxNumber']", "invoiceNumber": item("InvoiceNumber"), "total": item("Total"),
                 "invoiceDate": "@take(coalesce(item()?['DateString'], ''), 10)", "status": "@concat('in Xero, ', item()?['Status'])"}}},
-        "Get_items": xero("GetItems", {}, after("Earlier_in_Xero")),
+        # The name on a PDF can be misread (a long one wraps); the ABN decides who the supplier is.
+        "Find_supplier": xero("FindContacts", {"where": supplier_filter()}, after("Earlier_in_Xero")),
+        "Get_items": xero("GetItems", {}, after("Find_supplier")),
         "Items_with_a_price": {"type": "Query", "runAfter": after("Get_items"), "inputs": {
             "from": "@outputs('Get_items')['body']['Items']", "where": "@not(equals(item()?['PurchaseDetails']?['UnitPrice'], null))"}},
         "Item_prices": {"type": "Select", "runAfter": after("Items_with_a_price"), "inputs": {
@@ -85,6 +85,7 @@ def build() -> dict:
             "from": f"@{DECISION}['reasons']", "select": "@item()?['code']"}},
         # Without an ABN or a number the engine's key is the same for every such invoice, so use the row ID.
         "Save_decision": update_row({
+            "suppliername": f"@{SUPPLIER_NAME}", "name": f"@{{coalesce({SUPPLIER_NAME}, 'Unknown supplier')}} - @{{coalesce({ROW}?['zhisong_invoicenumber'], 'no number')}}",
             "status": f"@if(equals({DECISION}['route'], 'auto_reject'), {status('Rejected')}, {status('Validated')})",
             "approverlevel": f"@{DECISION}['approverLevel']",
             "idempotencykey": f"@if(or(empty({INV}?['supplierTaxNumber']), empty({INV}?['invoiceNumber'])), {ROW_ID}, {DECISION}['idempotencyKey'])"},
@@ -118,6 +119,9 @@ def build() -> dict:
                 "Is_it_ready_to_post": {"type": "If", "runAfter": after("Check_the_invoice"),
                     "expression": {"equals": [f"@{DECISION}?['route']", "post"]}, "else": {"actions": {}},
                     "actions": {"Post_to_Xero": run_child(posting.FLOW_ID, f"@{ROW_ID}")}},
+                "Does_a_person_decide": {"type": "If", "runAfter": after("Check_the_invoice"),
+                    "expression": {"equals": [f"@{DECISION}?['route']", "approval"]}, "else": {"actions": {}},
+                    "actions": {"Ask_for_approval": run_child(approval.FLOW_ID, f"@{ROW_ID}")}},
                 "Log_check_failed": log_row("Validated", "Failed", invoice_id=ROW_ID, actor="Automatic",
                     run_after=after("Check_the_invoice", on=("Failed", "TimedOut")),
                     comment="The check did not finish. See the flow run for the reason."),

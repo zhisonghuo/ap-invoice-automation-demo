@@ -1,6 +1,8 @@
 """Building blocks shared by the flow definitions."""
 from __future__ import annotations
 
+import re
+
 from setup.dataverse_setup import DECISION_STEPS, ENV_VARS, INVOICE_STATUS, OPTION_PREFIX
 
 # connector -> (connection reference, display name, .env key holding the connection ID)
@@ -91,6 +93,11 @@ def xero(operation: str, parameters: dict, run_after: dict | None = None) -> dic
     return action
 
 
+def supplier_filter() -> str:
+    """Xero filter: the contact with the invoice's ABN. Quotes are removed because the ABN comes from a PDF."""
+    return f'TaxNumber!=null AND TaxNumber.Replace(" ","")=="@{{replace(coalesce({ROW}?[\'zhisong_suppliertaxnumber\'], \'\'), \'"\', \'\')}}"'
+
+
 def pdf_path() -> str:
     return f"uriComponentToString(replace({ROW}?['zhisong_pdfurl'], {env('SiteUrl')}, ''))"
 
@@ -115,6 +122,43 @@ def moved_pdf_url(folder: str) -> str:
 def html(expression: str) -> str:
     """Escape text that came from an email or a PDF before it goes into a Teams message."""
     return f"replace(replace(string(coalesce({expression}, '')), '&', '&amp;'), '<', '&lt;')"
+
+
+def plain(expression: str) -> str:
+    """Text for an Adaptive Card. Cards read Markdown, so square brackets from an invoice could become a link."""
+    return f"replace(replace(string(coalesce({expression}, '')), '[', '('), ']', ')')"
+
+
+NOT_IN_A_XERO_URL = "?%*<>"  # Xero answers 500 instead of 404 when a PO number contains one of these
+
+
+def po_number_to_look_up(invoice: str) -> str:
+    """The PO number, or an empty text when there is none that Xero can look up."""
+    printed = f"coalesce({invoice}?['poNumber'], '')"
+    return f"@if(or({', '.join(f"contains({printed}, '{char}')" for char in NOT_IN_A_XERO_URL)}), '', {printed})"
+
+
+def ask_in_teams(recipient: str, card: str, thanks: str, run_after: dict, timeout: str) -> dict:
+    """Post a card to one person and wait. The answer is in body/data, the person in body/responder."""
+    action = connector(TEAMS, "PostCardAndWaitForResponse", {
+        "poster": "Flow bot", "location": "Chat with Flow bot", "body/notificationUrl": "@listCallbackUrl()",
+        "body/body/messageBody": card, "body/body/updateMessage": thanks, "body/body/recipient/to": recipient}, run_after,
+        limit={"timeout": timeout})
+    return {**action, "type": "OpenApiConnectionWebhook"}
+
+
+def fill(node, values: dict[str, str]):
+    """Replace {{name}} in a card template with the flow expression of that name."""
+    if isinstance(node, dict):
+        return {k: fill(v, values) for k, v in node.items()}
+    if isinstance(node, list):
+        return [fill(v, values) for v in node]
+    if not isinstance(node, str):
+        return node
+    whole = re.fullmatch(r"\{\{(\w+)\}\}", node)
+    if whole:
+        return f"@{values[whole[1]]}"  # keeps the type: a list stays a list, true stays true
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: f"@{{{values[m[1]]}}}", node)
 
 
 def channel_message(message: str, run_after: dict | None = None) -> dict:

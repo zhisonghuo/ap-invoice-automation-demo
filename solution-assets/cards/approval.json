@@ -1,0 +1,63 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "msteams": { "width": "Full" },
+  "body": [
+    { "type": "TextBlock", "text": "{{heading}}", "size": "Large", "weight": "Bolder", "wrap": true },
+    { "type": "TextBlock", "text": "{{supplier}} · invoice {{invoiceNumber}} · {{total}} {{currency}}", "wrap": true, "spacing": "None" },
+    { "type": "TextBlock", "text": "{{stageNote}}", "wrap": true, "isSubtle": true, "spacing": "Small", "isVisible": "{{hasStageNote}}" },
+    {
+      "type": "Container", "style": "warning", "spacing": "Medium",
+      "items": [
+        { "type": "TextBlock", "text": "Why it needs a decision", "weight": "Bolder", "wrap": true },
+        { "type": "TextBlock", "text": "{{reasons}}", "wrap": true, "spacing": "Small" },
+        { "type": "TextBlock", "text": "{{blockedNote}}", "wrap": true, "spacing": "Small", "isVisible": "{{isBlocked}}" }
+      ]
+    },
+    {
+      "type": "FactSet", "spacing": "Medium",
+      "facts": [
+        { "title": "Invoice date", "value": "{{invoiceDateShown}}" },
+        { "title": "Due date", "value": "{{dueDate}}" },
+        { "title": "Supplier ABN", "value": "{{abnShown}}" },
+        { "title": "Purchase order", "value": "{{poShown}}" },
+        { "title": "Subtotal", "value": "{{subtotal}}" },
+        { "title": "GST", "value": "{{gst}}" },
+        { "title": "Total", "value": "{{total}}" }
+      ]
+    },
+    { "type": "TextBlock", "text": "On the invoice", "weight": "Bolder", "spacing": "Medium", "wrap": true },
+    {
+      "type": "Table", "firstRowAsHeader": true, "spacing": "Small",
+      "columns": [{ "width": 4 }, { "width": 1 }, { "width": 2 }, { "width": 2 }],
+      "rows": "{{invoiceRows}}"
+    },
+    { "type": "TextBlock", "text": "On the purchase order", "weight": "Bolder", "spacing": "Medium", "wrap": true, "isVisible": "{{hasPoRows}}" },
+    {
+      "type": "Table", "firstRowAsHeader": true, "spacing": "Small", "isVisible": "{{hasPoRows}}",
+      "columns": [{ "width": 4 }, { "width": 1 }, { "width": 2 }, { "width": 2 }],
+      "rows": "{{poRows}}"
+    },
+    { "type": "TextBlock", "text": "Only the first 15 lines are shown. Open the PDF for the rest.", "wrap": true, "isSubtle": true, "isVisible": "{{hasMoreLines}}" },
+    {
+      "type": "ActionSet", "spacing": "Medium",
+      "actions": [{ "type": "Action.ToggleVisibility", "title": "Correct a value", "targetElements": ["corrections"] }]
+    },
+    {
+      "type": "Container", "id": "corrections", "isVisible": "{{showCorrections}}", "style": "emphasis",
+      "items": [
+        { "type": "TextBlock", "text": "Compare these values with the PDF. If you change one, the invoice is checked again before anything is posted.", "wrap": true },
+        { "type": "Input.Text", "id": "invoiceNumber", "label": "Invoice number", "value": "{{invoiceNumberValue}}", "maxLength": 100 },
+        { "type": "Input.Date", "id": "invoiceDate", "label": "Invoice date", "value": "{{invoiceDateValue}}" },
+        { "type": "Input.Text", "id": "supplierTaxNumber", "label": "Supplier ABN", "value": "{{abnValue}}", "maxLength": 50 },
+        { "type": "Input.Text", "id": "poNumber", "label": "PO number", "value": "{{poValue}}", "maxLength": 100 }
+      ]
+    },
+    {
+      "type": "Input.Text", "id": "comment", "label": "Comment (optional)", "isMultiline": true, "maxLength": 1000,
+      "placeholder": "Kept in the decision log. Also used for the email if you query or reject."
+    }
+  ],
+  "actions": "{{buttons}}"
+}

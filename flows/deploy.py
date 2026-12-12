@@ -14,11 +14,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from flows import common, intake, posting, validation  # noqa: E402
+from flows import approval, common, intake, posting, recheck, validation  # noqa: E402
 from setup.dataverse_setup import Dataverse  # noqa: E402
 from tools import envfile  # noqa: E402
 
-FLOWS = [posting, validation, intake]  # child flows first: a parent can only call a flow that exists
+FLOWS = [posting, approval, validation, recheck, intake]  # a flow must be on before another flow can call it
 CLOUD_FLOW, DEFINITION = 5, 1
 
 
@@ -59,6 +59,16 @@ def find_flow(dv: Dataverse, name: str) -> dict | None:
     return rows[0] if rows else None
 
 
+def repeatable(call):
+    """Run a call that may safely run twice, and repeat it when the connection drops."""
+    for _ in range(3):
+        try:
+            return call()
+        except OSError as e:
+            error = e
+    raise error
+
+
 def set_state(dv: Dataverse, flow_id: str, on: bool) -> None:
     dv.call("PATCH", f"workflows({flow_id})", {"statecode": 1 if on else 0, "statuscode": 2 if on else 1})
 
@@ -68,15 +78,16 @@ def deploy(dv: Dataverse, module, env: dict[str, str]) -> None:
     body = {"clientdata": definition, "description": module.DESCRIPTION}
     row = find_flow(dv, module.NAME)
     if row:
-        dv.call("PATCH", f"workflows({row['workflowid']})", body, solution=True)
+        repeatable(lambda: dv.call("PATCH", f"workflows({row['workflowid']})", body, solution=True))
+        print(f"saved:   flow {module.NAME}", flush=True)
     else:
         dv.call("POST", "workflows", {**body, "category": CLOUD_FLOW, "type": DEFINITION, "name": module.NAME,
                                       "primaryentity": "none",
                                       **({"workflowid": module.FLOW_ID} if hasattr(module, "FLOW_ID") else {})}, solution=True)
         row = find_flow(dv, module.NAME)
         print(f"created: flow {module.NAME}")
-    set_state(dv, row["workflowid"], True)
-    print(f"on:      flow {module.NAME}")
+    repeatable(lambda: set_state(dv, row["workflowid"], True))
+    print(f"on:      flow {module.NAME}", flush=True)
 
 
 def main() -> int:

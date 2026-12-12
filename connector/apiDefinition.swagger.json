@@ -126,6 +126,44 @@
         }
       }
     },
+    "/api.xro/2.0/Contacts": {
+      "get": {
+        "operationId": "FindContacts",
+        "summary": "Find contacts",
+        "description": "Finds contacts with a filter, for example a supplier by tax number (ABN).",
+        "parameters": [
+          {
+            "name": "where",
+            "in": "query",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "Filter",
+            "description": "Xero filter, for example TaxNumber==\"51824753556\""
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "x-ms-summary": "Page",
+            "description": "Page number (100 per page)",
+            "x-ms-visibility": "advanced"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Contacts"
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      }
+    },
     "/api.xro/2.0/Contacts/{ContactID}": {
       "get": {
         "operationId": "GetContact",

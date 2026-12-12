@@ -4,10 +4,10 @@ import re
 
 import pytest
 
-from flows import common, deploy, intake, posting, validation
+from flows import approval, common, deploy, intake, posting, recheck, validation
 from setup import dataverse_setup as ds
 
-FLOWS = {m.NAME: m.build() for m in (intake, validation, posting)}
+FLOWS = {m.NAME: m.build() for m in (intake, validation, approval, posting, recheck)}
 
 
 def walk(actions, scope=()):
@@ -16,6 +16,8 @@ def walk(actions, scope=()):
         yield name, a, set(actions)
         yield from walk(a.get("actions", {}))
         yield from walk(a.get("else", {}).get("actions", {}))
+        for case in [*a.get("cases", {}).values(), a.get("default", {})]:
+            yield from walk(case.get("actions", {}))
 
 
 @pytest.fixture(params=FLOWS, ids=lambda n: n)
@@ -94,7 +96,7 @@ def actions_of(module):
     return {n: a for n, a, _ in walk(FLOWS[module.NAME]["properties"]["definition"]["actions"])}
 
 
-@pytest.mark.parametrize("child", [validation, posting], ids=lambda m: m.NAME)
+@pytest.mark.parametrize("child", [validation, approval, posting], ids=lambda m: m.NAME)
 def test_child_flows_use_embedded_connections_and_answer_first(child):
     """A caller gives up after 120 seconds, so the child answers before the slow work starts."""
     flow = FLOWS[child.NAME]["properties"]
@@ -154,8 +156,14 @@ def test_po_numbers_xero_cannot_look_up_go_to_approval():
 
 
 def test_child_flows_are_deployed_before_their_callers():
-    order = [m.NAME for m in deploy.FLOWS]
-    assert order.index(posting.NAME) < order.index(validation.NAME) < order.index(intake.NAME)
+    """Also proves that no two flows call each other: those could not be installed in a new environment."""
+    ids = {m.FLOW_ID for m in deploy.FLOWS if hasattr(m, "FLOW_ID")}
+    done = set()
+    for m in deploy.FLOWS:
+        called = {a["inputs"]["host"]["workflowReferenceName"] for a in actions_of(m).values() if a["type"] == "Workflow"}
+        assert called <= ids and called <= done, m.NAME
+        done.add(getattr(m, "FLOW_ID", None))
+    assert {m.NAME for m in deploy.FLOWS} == set(FLOWS)
 
 
 def test_validation_posts_only_the_post_route():
@@ -226,3 +234,152 @@ def test_filing_the_pdf_does_not_decide_whether_it_is_posted():
     save = actions_of(posting)["Save_posted"]["runAfter"]
     assert save["Close_the_PO_if_open"] == ["Succeeded"]
     assert set(save["Move_PDF_to_Posted"]) == {"Succeeded", "Failed", "Skipped", "TimedOut"}
+
+
+# --- approval flow -------------------------------------------------------------------------------
+
+def test_validation_sends_the_approval_route_to_a_person():
+    a = actions_of(validation)
+    assert a["Does_a_person_decide"]["expression"] == {"equals": ["@body('Ask_the_rules_engine')?['route']", "approval"]}
+    assert a["Ask_for_approval"]["inputs"]["host"]["workflowReferenceName"] == approval.FLOW_ID
+
+
+def test_approval_starts_once_and_only_for_the_approval_route():
+    """A second call finds status Awaiting approval and does nothing."""
+    e = json.dumps(actions_of(approval)["Only_if_a_person_must_decide"]["expression"])
+    assert str(common.status("Validated")) in e and "zhisong_approverlevel" in e
+    assert str(common.status("Awaiting approval")) not in e
+
+
+def test_high_totals_and_escalations_go_to_the_finance_manager():
+    to = actions_of(approval)["Recipient"]["inputs"]
+    assert to == ("@if(or(equals(variables('Stage'), 3), equals(outputs('Invoice_row')?['body']?['zhisong_approverlevel'], 2)), "
+                  f"{common.env('FinanceManagerEmail')}, {common.env('ApApproverEmail')})")
+
+
+def test_reminder_and_escalation_times_come_from_settings():
+    a = actions_of(approval)
+    limits = [a[f"Ask_{n}"]["limit"]["timeout"] for n in (1, 2, 3)]
+    assert common.env("ReminderHours") in limits[0] and common.env("EscalationHours") in limits[1] and limits[2] == "P20D"
+    assert all(common.env("DemoMode") in limit for limit in limits[:2])
+    assert a["No_answer_1"]["runAfter"] == {"Ask_1": ["TimedOut"]} and a["No_answer_1"]["inputs"] == {"name": "Stage", "value": 2}
+    assert a["Until_answered"]["limit"]["count"] == 3
+
+
+def test_time_limits_only_use_settings(definition):
+    """Power Automate rejects a limit that reads the output of an earlier step."""
+    for name, a, _ in walk(definition["actions"]):
+        assert not re.search(r"(outputs|body|variables)\(", json.dumps(a.get("limit", {}))), name
+
+
+def test_a_card_that_cannot_be_delivered_is_announced():
+    a = actions_of(approval)
+    for n in (1, 2, 3):
+        assert a[f"Not_delivered_{n}"]["runAfter"] == {f"Ask_{n}": ["Failed"]}
+    assert "Tell_the_channel_nobody_answered" in a
+
+
+def test_approval_card_is_a_valid_adaptive_card():
+    card = approval.card()
+    assert (card["type"], card["version"]) == ("AdaptiveCard", "1.5")
+    text = json.dumps(card)
+    assert "{{" not in text  # every placeholder has an expression
+    ids = {e["id"] for e in approval.elements(card) if e["type"].startswith("Input.")}
+    assert ids == {"poNumber", "invoiceNumber", "supplierTaxNumber", "invoiceDate", "comment"}
+
+
+def test_approve_is_not_offered_when_xero_could_not_take_the_bill():
+    buttons = actions_of(approval)["Buttons"]["inputs"]
+    assert buttons.startswith("@if(outputs('Cannot_be_posted'), ")
+    _, blocked, normal = buttons.split("), createArray(")
+    assert '"recheck"' in blocked and '"approve"' not in blocked
+    assert '"approve"' in normal and '"recheck"' not in normal
+    for code in ("GST_MISMATCH", "PO_NOT_FOUND", "GST_NO_MISSING"):
+        assert code in json.dumps(actions_of(approval)["Cannot_be_posted"])
+
+
+def test_supplier_text_cannot_put_a_link_on_the_card():
+    """Cards read Markdown, so [text](address) in an invoice would become a link next to the buttons."""
+    assert common.plain("x") == "replace(replace(string(coalesce(x, '')), '[', '('), ']', ')')"
+    a = actions_of(approval)
+    for name in ("Reason_lines", "Invoice_rows", "PO_rows"):
+        assert "'[', '('" in json.dumps(a[name])
+
+
+def test_corrected_values_are_checked_again_before_posting():
+    a = actions_of(approval)
+    again = a["Was_it_corrected"]["actions"]
+    save = again["Save_correction"]["inputs"]["parameters"]
+    assert save["item/zhisong_status"] == common.status("Received")
+    assert {"item/zhisong_extractedjson", "item/zhisong_ponumber", "item/zhisong_invoicenumber",
+            "item/zhisong_suppliertaxnumber", "item/zhisong_invoicedate"} <= set(save)
+    assert "item/zhisong_changes" in again["Log_corrected"]["inputs"]["parameters"]
+    assert again["Save_correction"]["runAfter"] == {"Log_corrected": ["Succeeded"]}  # last: the status starts the new check
+    assert "Post_the_approved_invoice" not in again
+    trigger = FLOWS[recheck.NAME]["properties"]["definition"]["triggers"]["When_set_back_to_Received"]["inputs"]["parameters"]
+    assert trigger["subscriptionRequest/filterexpression"] == f"zhisong_status eq {common.status('Received')}"
+    assert actions_of(recheck)["Check_the_invoice_again"]["inputs"]["host"]["workflowReferenceName"] == validation.FLOW_ID
+
+
+def test_confirmed_fields_match_the_rules_engine():
+    from ap_rules.rules import KEY_FIELDS
+    assert approval.CONFIRMED == {f: 1 for f in KEY_FIELDS}
+
+
+def test_approved_is_saved_before_posting():
+    a = actions_of(approval)
+    assert a["Save_approved"]["inputs"]["parameters"]["item/zhisong_status"] == common.status("Approved")
+    assert a["Log_approved"]["runAfter"] == {"Save_approved": ["Succeeded"]}
+    assert a["Post_the_approved_invoice"]["runAfter"] == {"Log_approved": ["Succeeded"]}
+    assert "responder" in a["Log_approved"]["inputs"]["parameters"]["item/zhisong_actor"]
+
+
+def test_an_answer_counts_only_while_the_invoice_is_waiting():
+    a = actions_of(approval)
+    assert str(common.status("Awaiting approval")) in json.dumps(a["Is_it_still_waiting"]["expression"])
+
+
+def test_new_decision_steps_are_added_at_the_end():
+    """The numbers of the existing steps must not change: rows already use them."""
+    assert ds.DECISION_STEPS[-3:] == ["Duplicate rejected", "Corrected", "Query requested"]
+
+
+def test_an_unknown_po_does_not_break_the_card():
+    """Xero's 404 has a text body, and reading a property of a text fails (seen live 2026-12-12)."""
+    po = actions_of(approval)["PO"]
+    assert "statusCode'], 200)" in po["inputs"] and po["runAfter"] == {"Has_PO_number": ["Succeeded", "Failed"]}
+
+
+def test_waiting_status_is_set_when_the_card_is_ready():
+    steps = actions_of(approval)["Prepare_the_card"]["actions"]
+    followed = {name for a in steps.values() for name in a["runAfter"]}
+    assert set(steps) - followed == {"Save_awaiting_approval"}
+
+
+def test_supplier_name_comes_from_xero_when_the_abn_is_known():
+    """A long name that wraps on the PDF was read as "Ltd" (seen live 2026-12-12); the ABN was right."""
+    a = actions_of(validation)
+    assert a["Find_supplier"]["inputs"]["parameters"]["where"] == common.supplier_filter()
+    save = a["Save_decision"]["inputs"]["parameters"]
+    for column in ("item/zhisong_suppliername", "item/zhisong_name"):
+        assert "outputs('Find_supplier')?['body']?['Contacts']?[0]?['Name']" in save[column]
+
+
+def test_supplier_filter_cannot_be_broken_by_invoice_text():
+    """The ABN comes from a PDF. A quote in it would end the text in the Xero filter."""
+    f = common.supplier_filter()
+    assert f.startswith('TaxNumber!=null AND TaxNumber.Replace(" ","")=="@{') and f.endswith('}"')
+    assert "'\"', '')" in f
+
+
+def test_card_shows_the_saved_supplier_name():
+    card = json.dumps(actions_of(approval)["Card"]["inputs"])
+    assert "['zhisong_suppliername']" in card and "['supplierName']" not in card
+
+
+def test_an_abn_with_spaces_is_not_a_correction():
+    """The card shows the ABN as printed. Sending it back unchanged must not start a new check (seen live 2026-12-12)."""
+    values = actions_of(approval)["New_values"]["inputs"]
+    read = "outputs('Invoice_data')?['supplierTaxNumber']"
+    typed = "replace(trim(coalesce(variables('Answer')?['data']?['supplierTaxNumber'], '')), ' ', '')"
+    assert values["supplierTaxNumber"] == f"@if(or(empty({typed}), equals({typed}, replace(string(coalesce({read}, '')), ' ', ''))), {read}, {typed})"

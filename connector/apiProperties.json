@@ -43,6 +43,7 @@
           "x-ms-apimTemplate-operationName": [
             "GetPurchaseOrderByNumber",
             "UpdatePurchaseOrderStatus",
+            "FindContacts",
             "GetContact",
             "GetItems",
             "FindInvoices",

@@ -36,7 +36,8 @@ INVOICE_STATUS = ["Received", "Validated", "Awaiting approval", "Approved",
                   "Rejected", "Posted", "Write-back failed", "Query sent"]
 DECISION_STEPS = ["Extracted", "Validated", "Approval requested", "Reminder",
                   "Escalated", "Approved", "Rejected", "Query drafted",
-                  "Email sent", "Posted", "Write-back failed", "Duplicate rejected"]
+                  "Email sent", "Posted", "Write-back failed", "Duplicate rejected",
+                  "Corrected", "Query requested"]  # add new steps at the end: rows store the position
 
 
 # ---------- definitions ----------
@@ -288,6 +289,19 @@ def ensure_columns(dv: Dataverse, table: str, columns: list[Column]) -> None:
         print(f"created: {table}.{c.logical_name}")
 
 
+def ensure_choices(dv: Dataverse, table: str, columns: list[Column]) -> None:
+    """Add choices that were added to a list after its column was created."""
+    for c in (c for c in columns if c.kind == "choice"):
+        found = dv.call("GET", f"EntityDefinitions(LogicalName='{table}')/Attributes(LogicalName='{c.logical_name}')"
+                               "/Microsoft.Dynamics.CRM.PicklistAttributeMetadata?$select=LogicalName&$expand=OptionSet($select=Options)")
+        existing = {o["Value"] for o in found["OptionSet"]["Options"]}
+        for option, text in zip(choice_options(c.choices), c.choices):
+            if option["Value"] not in existing:
+                dv.call("POST", "InsertOptionValue", {"EntityLogicalName": table, "AttributeLogicalName": c.logical_name,
+                                                      "SolutionUniqueName": SOLUTION, **option})
+                print(f"created: choice {text} in {table}.{c.logical_name}")
+
+
 def ensure_lookup(dv: Dataverse) -> None:
     name = "zhisong_invoice_decisionlog"
     if dv.call("GET", f"RelationshipDefinitions(SchemaName='{name}')?$select=SchemaName"):
@@ -403,6 +417,8 @@ def main(argv: list[str] | None = None) -> int:
         "Audit trail: one row per automated or human decision on an invoice."))
     ensure_columns(dv, "zhisong_invoice", INVOICE_COLUMNS)
     ensure_columns(dv, "zhisong_invoicedecisionlog", DECISION_LOG_COLUMNS)
+    ensure_choices(dv, "zhisong_invoice", INVOICE_COLUMNS)
+    ensure_choices(dv, "zhisong_invoicedecisionlog", DECISION_LOG_COLUMNS)
     ensure_lookup(dv)
     ensure_alternate_key(dv)
     ensure_env_vars(dv, env)

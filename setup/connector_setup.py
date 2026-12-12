@@ -4,8 +4,12 @@
   python setup/connector_setup.py --verify   show the connector and its redirect URL
 
 Uses the Dataverse Web API rather than `pac connector create`, which always names the connector
-new_<title> instead of using the publisher prefix. An update leaves the security settings alone,
-so the client secret entered in the maker portal is kept. The secret is never read or written here.
+new_<title> instead of using the publisher prefix.
+
+After an UPDATE the client secret is gone: Power Platform does not keep it when the definition changes.
+Connections keep working until their token expires (30 minutes), then every call fails with 401.
+So after each update: enter the secret again on the connector's Security tab, then fix the connection.
+The secret is never read or written here.
 """
 from __future__ import annotations
 
@@ -58,7 +62,7 @@ def main() -> int:
         payload = build_payload(api, props, create=row is None)
         if row:
             dv.call("PATCH", f"connectors({row['connectorid']})", payload, solution=True)
-            print(f"updated: {NAME}")
+            print(f"updated: {NAME}\nNOW enter the client secret and the scopes again (connector > Security), save, and fix the connection.")
         else:
             dv.call("POST", "connectors", payload, solution=True)
             print(f"created: {NAME}")

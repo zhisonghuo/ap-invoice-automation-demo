@@ -43,7 +43,8 @@ def test_invoice_status_choices_match_plan():
 def test_decision_steps_match_plan():
     assert ds.DECISION_STEPS == ["Extracted", "Validated", "Approval requested", "Reminder",
                                  "Escalated", "Approved", "Rejected", "Query drafted",
-                                 "Email sent", "Posted", "Write-back failed", "Duplicate rejected"]
+                                 "Email sent", "Posted", "Write-back failed", "Duplicate rejected",
+                                 "Corrected", "Query requested"]
 
 
 def test_invoice_table_has_plan_columns():

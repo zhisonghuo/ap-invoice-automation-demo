@@ -1,0 +1,13 @@
+# Xero custom connector: live test through the Power Platform connection, 2026-12-12
+# Xero Demo Company (AU), throwaway records only, removed afterwards
+
+GetConnections                    200  Demo Company (AU) only
+GetPurchaseOrderByNumber PO-9001  200  AUTHORISED, 727.10
+GetPurchaseOrderByNumber PO-9999  404  (unknown PO: the flow maps this to PO_NOT_FOUND)
+GetContact                        200  supplier ABN returned
+GetItems                          200  item prices returned
+CreateBill, call 1                200  AUTHORISED, 46.75
+CreateBill, call 2, same key      200  same bill ID returned; bills in Xero: 1
+CreateBillAttachment              200  PDF in Xero is byte-identical to the original
+UpdatePurchaseOrderStatus         200  BILLED (temporary PO)
+Clean-up                               test bill VOIDED, temporary PO DELETED

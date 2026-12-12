@@ -1,0 +1,748 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Xero Accounting AP Demo",
+    "version": "1.0",
+    "description": "The few Xero accounting operations an accounts payable automation needs: purchase orders, suppliers, items and supplier bills."
+  },
+  "host": "api.xero.com",
+  "basePath": "/",
+  "schemes": [
+    "https"
+  ],
+  "consumes": [
+    "application/json"
+  ],
+  "produces": [
+    "application/json"
+  ],
+  "paths": {
+    "/connections": {
+      "get": {
+        "operationId": "GetConnections",
+        "summary": "Get connected organisations",
+        "description": "Lists the Xero organisations this connection can use.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tenantId": {
+                    "type": "string",
+                    "x-ms-summary": "Tenant ID"
+                  },
+                  "tenantName": {
+                    "type": "string",
+                    "x-ms-summary": "Organisation name"
+                  },
+                  "tenantType": {
+                    "type": "string",
+                    "x-ms-summary": "Type"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      }
+    },
+    "/api.xro/2.0/PurchaseOrders/{PurchaseOrder}": {
+      "get": {
+        "operationId": "GetPurchaseOrderByNumber",
+        "summary": "Get purchase order by number",
+        "description": "Gets one purchase order by its number. Xero answers 404 when the number does not exist.",
+        "parameters": [
+          {
+            "name": "PurchaseOrder",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "PO number",
+            "description": "Purchase order number, for example PO-9001",
+            "x-ms-url-encoding": "single"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/PurchaseOrders"
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "UpdatePurchaseOrderStatus",
+        "summary": "Update purchase order status",
+        "description": "Changes the status of a purchase order, for example to BILLED.",
+        "parameters": [
+          {
+            "name": "PurchaseOrder",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "Purchase order ID",
+            "description": "Xero identifier (GUID) of the purchase order",
+            "x-ms-url-encoding": "single"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "type": "string",
+            "maxLength": 128,
+            "x-ms-summary": "Idempotency key",
+            "description": "Same key = same request: a retry does not create a second record."
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/PurchaseOrderStatusRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/PurchaseOrders"
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      }
+    },
+    "/api.xro/2.0/Contacts/{ContactID}": {
+      "get": {
+        "operationId": "GetContact",
+        "summary": "Get contact",
+        "description": "Gets one supplier, including the tax number (ABN).",
+        "parameters": [
+          {
+            "name": "ContactID",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "Contact ID",
+            "description": "Xero identifier (GUID) of the contact",
+            "x-ms-url-encoding": "single"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Contacts"
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      }
+    },
+    "/api.xro/2.0/Items": {
+      "get": {
+        "operationId": "GetItems",
+        "summary": "Get items",
+        "description": "Lists products and services with their purchase prices.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Items"
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      }
+    },
+    "/api.xro/2.0/Invoices": {
+      "get": {
+        "operationId": "FindInvoices",
+        "summary": "Find bills",
+        "description": "Finds invoices and bills by contact, number or status. Used for the duplicate check.",
+        "parameters": [
+          {
+            "name": "ContactIDs",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Contact IDs",
+            "description": "Comma-separated contact IDs"
+          },
+          {
+            "name": "InvoiceNumbers",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Invoice numbers",
+            "description": "Comma-separated invoice numbers"
+          },
+          {
+            "name": "Statuses",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Statuses",
+            "description": "Comma-separated statuses, for example AUTHORISED,PAID"
+          },
+          {
+            "name": "where",
+            "in": "query",
+            "required": false,
+            "type": "string",
+            "x-ms-summary": "Filter",
+            "description": "Xero filter, limited to supplier bills by default",
+            "default": "Type==\"ACCPAY\"",
+            "x-ms-visibility": "advanced"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "type": "integer",
+            "default": 1,
+            "x-ms-summary": "Page",
+            "description": "Page number (100 per page, includes line items)",
+            "x-ms-visibility": "advanced"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Invoices"
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      },
+      "put": {
+        "operationId": "CreateBill",
+        "summary": "Create bill",
+        "description": "Creates a supplier bill (ACCPAY). The idempotency key makes a retry safe.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "type": "string",
+            "maxLength": 128,
+            "x-ms-summary": "Idempotency key",
+            "description": "Same key = same request: a retry does not create a second record."
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/BillRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "$ref": "#/definitions/Invoices"
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        }
+      }
+    },
+    "/api.xro/2.0/Invoices/{InvoiceID}/Attachments/{FileName}": {
+      "put": {
+        "operationId": "CreateBillAttachment",
+        "summary": "Attach file to bill",
+        "description": "Attaches a file, such as the invoice PDF, to a bill.",
+        "parameters": [
+          {
+            "name": "InvoiceID",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "Bill ID",
+            "description": "Xero identifier (GUID) of the bill",
+            "x-ms-url-encoding": "single"
+          },
+          {
+            "name": "FileName",
+            "in": "path",
+            "required": true,
+            "type": "string",
+            "x-ms-summary": "File name",
+            "description": "File name with extension, for example invoice.pdf",
+            "x-ms-url-encoding": "single"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "type": "string",
+            "maxLength": 128,
+            "x-ms-summary": "Idempotency key",
+            "description": "Same key = same request: a retry does not create a second record."
+          },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "x-ms-summary": "File content",
+            "schema": {
+              "type": "string",
+              "format": "binary"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "schema": {
+              "type": "object",
+              "properties": {
+                "Attachments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "AttachmentID": {
+                        "type": "string",
+                        "x-ms-summary": "Attachment ID"
+                      },
+                      "FileName": {
+                        "type": "string",
+                        "x-ms-summary": "File name"
+                      },
+                      "MimeType": {
+                        "type": "string",
+                        "x-ms-summary": "File type"
+                      },
+                      "ContentLength": {
+                        "type": "integer",
+                        "x-ms-summary": "Size (bytes)"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Xero error"
+          }
+        },
+        "consumes": [
+          "application/octet-stream",
+          "application/pdf"
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "PurchaseOrders": {
+      "type": "object",
+      "properties": {
+        "PurchaseOrders": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "PurchaseOrderID": {
+                "type": "string",
+                "x-ms-summary": "Purchase order ID"
+              },
+              "PurchaseOrderNumber": {
+                "type": "string",
+                "x-ms-summary": "PO number"
+              },
+              "Status": {
+                "type": "string",
+                "x-ms-summary": "Status"
+              },
+              "DateString": {
+                "type": "string",
+                "x-ms-summary": "Date"
+              },
+              "CurrencyCode": {
+                "type": "string",
+                "x-ms-summary": "Currency"
+              },
+              "SubTotal": {
+                "type": "number",
+                "format": "double",
+                "x-ms-summary": "Subtotal"
+              },
+              "TotalTax": {
+                "type": "number",
+                "format": "double",
+                "x-ms-summary": "GST"
+              },
+              "Total": {
+                "type": "number",
+                "format": "double",
+                "x-ms-summary": "Total"
+              },
+              "Contact": {
+                "type": "object",
+                "properties": {
+                  "ContactID": {
+                    "type": "string",
+                    "x-ms-summary": "Contact ID"
+                  },
+                  "Name": {
+                    "type": "string",
+                    "x-ms-summary": "Contact name"
+                  }
+                }
+              },
+              "LineItems": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/LineItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Contacts": {
+      "type": "object",
+      "properties": {
+        "Contacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ContactID": {
+                "type": "string",
+                "x-ms-summary": "Contact ID"
+              },
+              "Name": {
+                "type": "string",
+                "x-ms-summary": "Contact name"
+              },
+              "TaxNumber": {
+                "type": "string",
+                "x-ms-summary": "Tax number (ABN)"
+              },
+              "EmailAddress": {
+                "type": "string",
+                "x-ms-summary": "Email"
+              },
+              "ContactStatus": {
+                "type": "string",
+                "x-ms-summary": "Status"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Items": {
+      "type": "object",
+      "properties": {
+        "Items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ItemID": {
+                "type": "string",
+                "x-ms-summary": "Item ID"
+              },
+              "Code": {
+                "type": "string",
+                "x-ms-summary": "Item code"
+              },
+              "Name": {
+                "type": "string",
+                "x-ms-summary": "Item name"
+              },
+              "PurchaseDetails": {
+                "type": "object",
+                "properties": {
+                  "UnitPrice": {
+                    "type": "number",
+                    "format": "double",
+                    "x-ms-summary": "Purchase price"
+                  },
+                  "AccountCode": {
+                    "type": "string",
+                    "x-ms-summary": "Account code"
+                  },
+                  "TaxType": {
+                    "type": "string",
+                    "x-ms-summary": "Tax type"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Invoices": {
+      "type": "object",
+      "properties": {
+        "Invoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "InvoiceID": {
+                "type": "string",
+                "x-ms-summary": "Bill ID"
+              },
+              "InvoiceNumber": {
+                "type": "string",
+                "x-ms-summary": "Invoice number"
+              },
+              "Type": {
+                "type": "string",
+                "x-ms-summary": "Type"
+              },
+              "Status": {
+                "type": "string",
+                "x-ms-summary": "Status"
+              },
+              "DateString": {
+                "type": "string",
+                "x-ms-summary": "Invoice date"
+              },
+              "DueDateString": {
+                "type": "string",
+                "x-ms-summary": "Due date"
+              },
+              "Reference": {
+                "type": "string",
+                "x-ms-summary": "Reference"
+              },
+              "CurrencyCode": {
+                "type": "string",
+                "x-ms-summary": "Currency"
+              },
+              "SubTotal": {
+                "type": "number",
+                "format": "double",
+                "x-ms-summary": "Subtotal"
+              },
+              "TotalTax": {
+                "type": "number",
+                "format": "double",
+                "x-ms-summary": "GST"
+              },
+              "Total": {
+                "type": "number",
+                "format": "double",
+                "x-ms-summary": "Total"
+              },
+              "HasAttachments": {
+                "type": "boolean",
+                "x-ms-summary": "Has attachments"
+              },
+              "Contact": {
+                "type": "object",
+                "properties": {
+                  "ContactID": {
+                    "type": "string",
+                    "x-ms-summary": "Contact ID"
+                  },
+                  "Name": {
+                    "type": "string",
+                    "x-ms-summary": "Contact name"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "LineItem": {
+      "type": "object",
+      "properties": {
+        "ItemCode": {
+          "type": "string",
+          "x-ms-summary": "Item code"
+        },
+        "Description": {
+          "type": "string",
+          "x-ms-summary": "Description"
+        },
+        "Quantity": {
+          "type": "number",
+          "format": "double",
+          "x-ms-summary": "Quantity"
+        },
+        "UnitAmount": {
+          "type": "number",
+          "format": "double",
+          "x-ms-summary": "Unit price"
+        },
+        "LineAmount": {
+          "type": "number",
+          "format": "double",
+          "x-ms-summary": "Line amount"
+        },
+        "AccountCode": {
+          "type": "string",
+          "x-ms-summary": "Account code"
+        },
+        "TaxType": {
+          "type": "string",
+          "x-ms-summary": "Tax type"
+        },
+        "TaxAmount": {
+          "type": "number",
+          "format": "double",
+          "x-ms-summary": "Tax amount"
+        }
+      }
+    },
+    "BillRequest": {
+      "type": "object",
+      "required": [
+        "Invoices"
+      ],
+      "properties": {
+        "Invoices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "Type",
+              "Contact",
+              "InvoiceNumber",
+              "Date",
+              "LineItems"
+            ],
+            "properties": {
+              "Type": {
+                "type": "string",
+                "x-ms-summary": "Type",
+                "default": "ACCPAY",
+                "enum": [
+                  "ACCPAY"
+                ],
+                "x-ms-visibility": "internal"
+              },
+              "Contact": {
+                "type": "object",
+                "required": [
+                  "ContactID"
+                ],
+                "properties": {
+                  "ContactID": {
+                    "type": "string",
+                    "x-ms-summary": "Supplier contact ID"
+                  }
+                }
+              },
+              "InvoiceNumber": {
+                "type": "string",
+                "x-ms-summary": "Invoice number"
+              },
+              "Reference": {
+                "type": "string",
+                "x-ms-summary": "Reference"
+              },
+              "Date": {
+                "type": "string",
+                "x-ms-summary": "Invoice date",
+                "description": "YYYY-MM-DD"
+              },
+              "DueDate": {
+                "type": "string",
+                "x-ms-summary": "Due date",
+                "description": "YYYY-MM-DD"
+              },
+              "LineAmountTypes": {
+                "type": "string",
+                "x-ms-summary": "Amounts are",
+                "default": "Exclusive",
+                "enum": [
+                  "Exclusive",
+                  "Inclusive",
+                  "NoTax"
+                ]
+              },
+              "Status": {
+                "type": "string",
+                "x-ms-summary": "Status",
+                "default": "AUTHORISED",
+                "enum": [
+                  "DRAFT",
+                  "SUBMITTED",
+                  "AUTHORISED"
+                ]
+              },
+              "LineItems": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/LineItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "PurchaseOrderStatusRequest": {
+      "type": "object",
+      "required": [
+        "Status"
+      ],
+      "properties": {
+        "Status": {
+          "type": "string",
+          "x-ms-summary": "Status",
+          "enum": [
+            "DRAFT",
+            "SUBMITTED",
+            "AUTHORISED",
+            "BILLED",
+            "DELETED"
+          ]
+        }
+      }
+    }
+  },
+  "securityDefinitions": {
+    "oauth2": {
+      "type": "oauth2",
+      "flow": "accessCode",
+      "authorizationUrl": "https://login.xero.com/identity/connect/authorize",
+      "tokenUrl": "https://identity.xero.com/connect/token",
+      "scopes": {}
+    }
+  },
+  "security": [
+    {
+      "oauth2": []
+    }
+  ]
+}

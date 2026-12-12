@@ -130,6 +130,10 @@ ENV_VARS = [
     EnvVar("FuncUrl", "Rules engine URL", "text", env_key="FUNC_URL"),
     EnvVar("FuncKey", "Rules engine key", "text", env_key="FUNC_KEY",
            description="Value set only in the environment; never exported with a value."),
+    EnvVar("XeroTenantId", "Xero organisation (tenant) ID", "text", env_key="XERO_TENANT_ID",
+           description="Used by the Xero connector. Re-save the connector after changing it."),
+    EnvVar("XeroClientId", "Xero app client ID", "text", env_key="XERO_CLIENT_ID",
+           description="Used by the Xero connector. The client secret is entered in the connector, not here."),
 ]
 
 ENV_VAR_TYPES = {"text": 100000000, "number": 100000001, "yesno": 100000002}

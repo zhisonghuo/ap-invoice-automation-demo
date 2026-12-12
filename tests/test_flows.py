@@ -141,3 +141,12 @@ def test_unreadable_invoices_do_not_share_a_duplicate_key():
 
 def test_teams_messages_escape_supplier_text():
     assert common.html("x") == "replace(replace(string(coalesce(x, '')), '&', '&amp;'), '<', '&lt;')"
+
+
+def test_po_numbers_xero_cannot_look_up_go_to_approval():
+    """Xero answers 500, not 404, when the number in the URL has one of these (tested live 2026-12-12)."""
+    a = actions_of(validation)
+    for char in "?%*<>":
+        assert f"contains(coalesce(outputs('Invoice_data')?['poNumber'], ''), '{char}')" in a["PO_number_to_look_up"]["inputs"]
+    assert a["Get_PO"]["inputs"]["parameters"]["PurchaseOrder"] == "@outputs('PO_number_to_look_up')"
+    assert a["PO"]["inputs"].startswith("@if(empty(outputs('PO_number_to_look_up')), null, ")

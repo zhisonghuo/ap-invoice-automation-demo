@@ -1,0 +1,19 @@
+# AP - Validate invoice: live test, 2026-12-12 (synthetic invoices, Xero Demo Company AU)
+
+Test invoices, sent by email through the intake flow
+  T1 clean                         -> post, level 0
+  T2 clean                         -> post, level 0
+  T3 T1 sent again ("inv 1001")    -> auto_reject, DUPLICATE; PDF moved to Rejected; Teams message read back
+  T6 unknown PO                    -> approval, level 1, PO_NOT_FOUND
+
+Harder cases, throwaway rows started through a temporary parent flow, removed afterwards
+  No PO and no invoice number      -> approval, PO_NOT_FOUND; gets its own duplicate key
+  Two copies started together      -> first: post; second: auto_reject, DUPLICATE
+  Bill already typed into Xero     -> auto_reject, DUPLICATE
+  Damaged data                     -> check stops, logged as Failed, Teams alert, row stays Received
+  Xero error 500                   -> check stops, logged as Failed, Teams alert; not reported as PO_NOT_FOUND
+
+Found and fixed: Xero answers 500 (not 404) for a PO number containing ? % * or <. These are no longer
+looked up. Run again: "PO-9001?" and "50% PO <9001>" -> approval, PO_NOT_FOUND; "PO-9001" -> post.
+
+Not covered here: posting to Xero and the approval card (separate flows).

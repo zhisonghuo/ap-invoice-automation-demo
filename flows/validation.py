@@ -17,6 +17,7 @@ DECISION = "body('Ask_the_rules_engine')"
 STATUS_LABEL = "zhisong_status@OData.Community.Display.V1.FormattedValue"
 SETTINGS = {"minConfidence": "MinConfidence", "priceTolerancePct": "PriceTolerancePct", "duplicateWindowDays": "DuplicateWindowDays",
             "gstRate": "GstRate", "gstRoundingTolerance": "GstRoundingTolerance", "approverLimit": "ApproverLimit"}
+NOT_IN_A_XERO_URL = "?%*<>"  # Xero answers 500 instead of 404 when a PO number contains one of these
 KEEP_BOTH = 2  # SharePoint: if a file with this name exists, add a number
 INVOICE_NAME = f"<b>@{{{html(ROW + "?['zhisong_invoicenumber']")}}}</b> from @{{{html(ROW + "?['zhisong_suppliername']")}}}"
 
@@ -37,10 +38,14 @@ def update_row(columns: dict, run_after: dict) -> dict:
 
 
 def build() -> dict:
-    number = f"{INV}?['poNumber']"
+    printed = f"coalesce({INV}?['poNumber'], '')"
+    number = "outputs('PO_number_to_look_up')"
+    unusable = ", ".join(f"contains({printed}, '{char}')" for char in NOT_IN_A_XERO_URL)
     check = {
         "Invoice_data": {"type": "Compose", "runAfter": {}, "inputs": f"@json({ROW}?['zhisong_extractedjson'])"},
-        "Has_PO_number": {"type": "If", "runAfter": after("Invoice_data"),
+        # Empty when there is no usable number: the rules engine then reports PO_NOT_FOUND and a person decides.
+        "PO_number_to_look_up": {"type": "Compose", "runAfter": after("Invoice_data"), "inputs": f"@if(or({unusable}), '', {printed})"},
+        "Has_PO_number": {"type": "If", "runAfter": after("PO_number_to_look_up"),
             "expression": {"not": {"equals": [f"@empty({number})", True]}}, "else": {"actions": {}},
             "actions": {"Get_PO": xero("GetPurchaseOrderByNumber", {"PurchaseOrder": f"@{number}"})}},
         # 404 = the PO does not exist. Any other error has no PurchaseOrders in it, so this step fails

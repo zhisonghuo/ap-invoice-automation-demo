@@ -1,0 +1,11 @@
+<botcomponent schemaname="zhisong_SupplierQueryAssistant.gpt.default">
+  <componenttype>15</componenttype>
+  <iscustomizable>1</iscustomizable>
+  <language>1033</language>
+  <name>Supplier Query Assistant</name>
+  <parentbotid>
+    <schemaname>zhisong_SupplierQueryAssistant</schemaname>
+  </parentbotid>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+</botcomponent>

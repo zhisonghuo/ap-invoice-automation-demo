@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="zhisong_PriceTolerancePct">
+  <defaultvalue>2</defaultvalue>
+  <description default="Allowed unit price difference against the PO, in percent.">
+    <label description="Allowed unit price difference against the PO, in percent." languagecode="1033" />
+  </description>
+  <displayname default="Price tolerance (%)">
+    <label description="Price tolerance (%)" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="zhisong_XeroTenantId">
+  <description default="Used by the Xero connector. Re-save the connector after changing it.">
+    <label description="Used by the Xero connector. Re-save the connector after changing it." languagecode="1033" />
+  </description>
+  <displayname default="Xero organisation (tenant) ID">
+    <label description="Xero organisation (tenant) ID" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

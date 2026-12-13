@@ -1,0 +1,11 @@
+<environmentvariabledefinition schemaname="zhisong_ReminderHours">
+  <defaultvalue>24</defaultvalue>
+  <displayname default="Reminder after (hours)">
+    <label description="Reminder after (hours)" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

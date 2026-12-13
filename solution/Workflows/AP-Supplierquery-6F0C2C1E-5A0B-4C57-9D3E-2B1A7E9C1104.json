@@ -1,0 +1,795 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_microsoftcopilotstudio": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apcopilot"
+        },
+        "api": {
+          "name": "shared_microsoftcopilotstudio"
+        }
+      },
+      "shared_xero": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apxero"
+        },
+        "api": {
+          "name": "shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240",
+          "logicalName": "zhisong_XeroAccounting"
+        }
+      },
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apdataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apoutlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_teams": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apteams"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "AP approver email (zhisong_ApApproverEmail)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_ApApproverEmail",
+            "description": ""
+          }
+        },
+        "AP shared mailbox (zhisong_SharedMailbox)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_SharedMailbox",
+            "description": ""
+          }
+        },
+        "Teams team ID (zhisong_TeamId)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_TeamId",
+            "description": ""
+          }
+        },
+        "Teams channel ID (zhisong_ChannelId)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_ChannelId",
+            "description": ""
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "title": "invoiceId",
+                  "type": "string",
+                  "description": "ID of the rejected or queried invoice row",
+                  "x-ms-dynamically-added": true,
+                  "x-ms-content-hint": "TEXT"
+                }
+              }
+            }
+          }
+        }
+      },
+      "actions": {
+        "Respond": {
+          "runAfter": {},
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "accepted"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            }
+          }
+        },
+        "Invoice_row": {
+          "runAfter": {
+            "Respond": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "GetItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "zhisong_invoices",
+              "recordId": "@triggerBody()?['text']"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Last_decision": {
+          "runAfter": {
+            "Invoice_row": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "zhisong_invoicedecisionlogs",
+              "$select": "zhisong_step,zhisong_comment,zhisong_actor",
+              "$orderby": "createdon desc",
+              "$top": 1,
+              "$filter": "_zhisong_invoice_value eq @{outputs('Invoice_row')?['body']?['zhisong_invoiceid']} and (zhisong_step eq 999990006 or zhisong_step eq 999990013)"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Only_after_a_decision": {
+          "actions": {
+            "Write_the_draft": {
+              "actions": {
+                "Invoice_data": {
+                  "runAfter": {},
+                  "type": "Compose",
+                  "inputs": "@json(outputs('Invoice_row')?['body']?['zhisong_extractedjson'])"
+                },
+                "Last_check": {
+                  "runAfter": {
+                    "Invoice_data": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "zhisong_invoicedecisionlogs",
+                      "$select": "zhisong_payload",
+                      "$orderby": "createdon desc",
+                      "$top": 1,
+                      "$filter": "_zhisong_invoice_value eq @{outputs('Invoice_row')?['body']?['zhisong_invoiceid']} and zhisong_step eq 999990001 and zhisong_payload ne null"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Reasons": {
+                  "runAfter": {
+                    "Last_check": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@json(outputs('Last_check')?['body/value']?[0]?['zhisong_payload'])?['reasons']"
+                },
+                "Problems": {
+                  "runAfter": {
+                    "Reasons": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@outputs('Reasons')",
+                    "select": "@concat(item()?['code'], ': ', item()?['detail'])"
+                  }
+                },
+                "Reason_lines": {
+                  "runAfter": {
+                    "Problems": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@outputs('Reasons')",
+                    "select": "@concat('- **', item()?['code'], '**: ', replace(replace(string(coalesce(item()?['detail'], '')), '[', '('), ']', ')'))"
+                  }
+                },
+                "Find_supplier": {
+                  "runAfter": {
+                    "Reason_lines": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_xero",
+                      "operationId": "FindContacts",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240"
+                    },
+                    "parameters": {
+                      "where": "TaxNumber!=null AND TaxNumber.Replace(\" \",\"\")==\"@{replace(coalesce(outputs('Invoice_row')?['body']?['zhisong_suppliertaxnumber'], ''), '\"', '')}\""
+                    },
+                    "authentication": "@parameters('$authentication')",
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 3,
+                      "interval": "PT5S"
+                    }
+                  }
+                },
+                "Message": {
+                  "runAfter": {
+                    "Find_supplier": [
+                      "Succeeded",
+                      "Failed"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": {
+                    "decision": "@if(equals(outputs('Last_decision')?['body/value']?[0]?['zhisong_step'], 999990013), 'query', 'reject')",
+                    "supplier": "@outputs('Invoice_row')?['body']?['zhisong_suppliername']",
+                    "invoiceNumber": "@outputs('Invoice_data')?['invoiceNumber']",
+                    "poNumber": "@outputs('Invoice_data')?['poNumber']",
+                    "invoiceDate": "@outputs('Invoice_data')?['invoiceDate']",
+                    "currency": "@outputs('Invoice_data')?['currency']",
+                    "subtotal": "@outputs('Invoice_data')?['subtotal']",
+                    "gst": "@outputs('Invoice_data')?['gst']",
+                    "total": "@outputs('Invoice_data')?['total']",
+                    "problems": "@body('Problems')",
+                    "approverComment": "@outputs('Last_decision')?['body/value']?[0]?['zhisong_comment']"
+                  }
+                },
+                "Ask_the_agent": {
+                  "runAfter": {
+                    "Message": [
+                      "Succeeded"
+                    ]
+                  },
+                  "limit": {
+                    "timeout": "PT3M"
+                  },
+                  "type": "OpenApiConnectionWebhook",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_microsoftcopilotstudio",
+                      "operationId": "ExecuteCopilotAsyncV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_microsoftcopilotstudio"
+                    },
+                    "parameters": {
+                      "Copilot": "zhisong_SupplierQueryAssistant",
+                      "body/notificationUrl": "@listCallbackUrl()",
+                      "body/message": "@string(outputs('Message'))"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Read_the_answer": {
+                  "runAfter": {
+                    "Ask_the_agent": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@json(substring(string(last(coalesce(outputs('Ask_the_agent')?['body']?['responses'], json('[]')))), indexOf(string(last(coalesce(outputs('Ask_the_agent')?['body']?['responses'], json('[]')))), '{'), add(sub(lastIndexOf(string(last(coalesce(outputs('Ask_the_agent')?['body']?['responses'], json('[]')))), '}'), indexOf(string(last(coalesce(outputs('Ask_the_agent')?['body']?['responses'], json('[]')))), '{')), 1)))"
+                },
+                "Draft": {
+                  "runAfter": {
+                    "Read_the_answer": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@if(or(empty(outputs('Read_the_answer')?['subject']), empty(outputs('Read_the_answer')?['body'])), json(concat('{\"fromAgent\":false,\"body\":\"\",\"subject\":', string(createArray(concat('Invoice ', coalesce(outputs('Invoice_data')?['invoiceNumber'], '')))), '}')), setProperty(outputs('Read_the_answer'), 'fromAgent', true))"
+                },
+                "Log_drafted": {
+                  "runAfter": {
+                    "Draft": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "CreateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "zhisong_invoicedecisionlogs",
+                      "item/zhisong_name": "Query drafted - @{if(outputs('Draft')?['fromAgent'], 'Drafted', 'No draft')}",
+                      "item/zhisong_step": 999990007,
+                      "item/zhisong_outcome": "@{if(outputs('Draft')?['fromAgent'], 'Drafted', 'No draft')}",
+                      "item/zhisong_actor": "Supplier Query Assistant (AI)",
+                      "item/zhisong_payload": "@{string(outputs('Draft'))}",
+                      "item/zhisong_Invoice@odata.bind": "/zhisong_invoices(@{outputs('Invoice_row')?['body']?['zhisong_invoiceid']})"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "runAfter": {},
+              "type": "Scope"
+            },
+            "Card": {
+              "runAfter": {
+                "Write_the_draft": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": {
+                "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                "type": "AdaptiveCard",
+                "version": "1.5",
+                "msteams": {
+                  "width": "Full"
+                },
+                "body": [
+                  {
+                    "type": "TextBlock",
+                    "text": "@'Check the email to the supplier'",
+                    "size": "Large",
+                    "weight": "Bolder",
+                    "wrap": true
+                  },
+                  {
+                    "type": "TextBlock",
+                    "text": "@{replace(replace(string(coalesce(outputs('Invoice_row')?['body']?['zhisong_suppliername'], '')), '[', '('), ']', ')')} · invoice @{replace(replace(string(coalesce(coalesce(outputs('Invoice_data')?['invoiceNumber'], 'without a number'), '')), '[', '('), ']', ')')} · @{if(equals(outputs('Invoice_data')?['total'], null), 'total not read', formatNumber(outputs('Invoice_data')?['total'], 'N2'))} @{replace(replace(string(coalesce(outputs('Invoice_data')?['currency'], '')), '[', '('), ']', ')')}",
+                    "wrap": true,
+                    "spacing": "None"
+                  },
+                  {
+                    "type": "Container",
+                    "style": "warning",
+                    "spacing": "Medium",
+                    "items": [
+                      {
+                        "type": "TextBlock",
+                        "text": "@concat(if(equals(outputs('Last_decision')?['body/value']?[0]?['zhisong_step'], 999990013), '**Query the supplier**', '**Rejected**'), ', decided by ', replace(replace(string(coalesce(outputs('Last_decision')?['body/value']?[0]?['zhisong_actor'], '')), '[', '('), ']', ')'), if(empty(outputs('Last_decision')?['body/value']?[0]?['zhisong_comment']), '', concat(': ', replace(replace(string(coalesce(outputs('Last_decision')?['body/value']?[0]?['zhisong_comment'], '')), '[', '('), ']', ')'))))",
+                        "wrap": true
+                      },
+                      {
+                        "type": "TextBlock",
+                        "text": "@join(body('Reason_lines'), decodeUriComponent('%0A'))",
+                        "wrap": true,
+                        "spacing": "Small"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "TextBlock",
+                    "text": "@if(outputs('Draft')?['fromAgent'], 'An AI agent wrote this draft. Check it and change it if needed. It is sent only when you press Send.', 'The AI draft is not available. Please write the message yourself.')",
+                    "wrap": true,
+                    "isSubtle": true,
+                    "spacing": "Medium"
+                  },
+                  {
+                    "type": "Input.Text",
+                    "id": "to",
+                    "label": "To (address from the supplier's record in Xero)",
+                    "value": "@coalesce(outputs('Find_supplier')?['body']?['Contacts']?[0]?['EmailAddress'], '')",
+                    "maxLength": 300,
+                    "isRequired": true,
+                    "regex": "^[^@\\s,;]+@[^@\\s,;]+\\.[^@\\s,;]+$",
+                    "errorMessage": "Enter one email address"
+                  },
+                  {
+                    "type": "Input.Text",
+                    "id": "subject",
+                    "label": "Subject",
+                    "value": "@string(coalesce(outputs('Draft')?['subject'], ''))",
+                    "maxLength": 250,
+                    "isRequired": true,
+                    "errorMessage": "Enter a subject"
+                  },
+                  {
+                    "type": "Input.Text",
+                    "id": "body",
+                    "label": "Message",
+                    "value": "@string(coalesce(outputs('Draft')?['body'], ''))",
+                    "isMultiline": true,
+                    "maxLength": 3500,
+                    "isRequired": true,
+                    "errorMessage": "Enter a message"
+                  }
+                ],
+                "actions": [
+                  {
+                    "type": "Action.Submit",
+                    "title": "Send",
+                    "style": "positive",
+                    "data": {
+                      "decision": "send"
+                    }
+                  },
+                  {
+                    "type": "Action.Submit",
+                    "title": "Discard",
+                    "associatedInputs": "none",
+                    "data": {
+                      "decision": "discard"
+                    }
+                  },
+                  {
+                    "type": "Action.OpenUrl",
+                    "title": "Open PDF",
+                    "url": "@string(outputs('Invoice_row')?['body']?['zhisong_pdfurl'])"
+                  }
+                ]
+              }
+            },
+            "Check_the_email": {
+              "runAfter": {
+                "Card": [
+                  "Succeeded"
+                ]
+              },
+              "limit": {
+                "timeout": "P7D"
+              },
+              "type": "OpenApiConnectionWebhook",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_teams",
+                  "operationId": "PostCardAndWaitForResponse",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                },
+                "parameters": {
+                  "poster": "Flow bot",
+                  "location": "Chat with Flow bot",
+                  "body/notificationUrl": "@listCallbackUrl()",
+                  "body/body/messageBody": "@string(outputs('Card'))",
+                  "body/body/updateMessage": "Thank you. Your answer about invoice @{replace(replace(string(coalesce(outputs('Invoice_data')?['invoiceNumber'], '')), '[', '('), ']', ')')} was recorded.",
+                  "body/body/recipient/to": "@parameters('AP approver email (zhisong_ApApproverEmail)')"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "Send_or_not": {
+              "actions": {
+                "Send_the_email": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SharedMailboxSendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/MailboxAddress": "@parameters('AP shared mailbox (zhisong_SharedMailbox)')",
+                      "emailMessage/To": "@trim(outputs('Check_the_email')?['body']?['data']?['to'])",
+                      "emailMessage/Subject": "@outputs('Check_the_email')?['body']?['data']?['subject']",
+                      "emailMessage/Body": "<p>@{replace(replace(replace(replace(string(coalesce(outputs('Check_the_email')?['body']?['data']?['body'], '')), '&', '&amp;'), '<', '&lt;'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '<br>')}</p>",
+                      "emailMessage/Importance": "Normal"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Compared": {
+                  "runAfter": {
+                    "Send_the_email": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@createArray('subject', 'body')",
+                    "select": {
+                      "field": "@item()",
+                      "before": "@outputs('Draft')?[item()]",
+                      "after": "@outputs('Check_the_email')?['body']?['data']?[item()]"
+                    }
+                  }
+                },
+                "Changes": {
+                  "runAfter": {
+                    "Compared": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@body('Compared')",
+                    "where": "@not(equals(replace(string(item()?['before']), decodeUriComponent('%0D'), ''), replace(string(item()?['after']), decodeUriComponent('%0D'), '')))"
+                  }
+                },
+                "Is_the_invoice_on_hold": {
+                  "actions": {
+                    "Save_query_sent": {
+                      "runAfter": {},
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateOnlyRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "zhisong_invoices",
+                          "recordId": "@outputs('Invoice_row')?['body']?['zhisong_invoiceid']",
+                          "item/zhisong_status": 999990007
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Changes": [
+                      "Succeeded"
+                    ]
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "expression": {
+                    "equals": [
+                      "@equals(outputs('Last_decision')?['body/value']?[0]?['zhisong_step'], 999990013)",
+                      true
+                    ]
+                  },
+                  "type": "If"
+                },
+                "Log_sent": {
+                  "runAfter": {
+                    "Is_the_invoice_on_hold": [
+                      "Succeeded",
+                      "Failed",
+                      "Skipped",
+                      "TimedOut"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "CreateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "zhisong_invoicedecisionlogs",
+                      "item/zhisong_name": "Email sent - Sent",
+                      "item/zhisong_step": 999990008,
+                      "item/zhisong_outcome": "Sent",
+                      "item/zhisong_actor": "@{outputs('Check_the_email')?['body']?['responder']?['displayName']} (@{coalesce(outputs('Check_the_email')?['body']?['responder']?['email'], outputs('Check_the_email')?['body']?['responder']?['userPrincipalName'])})",
+                      "item/zhisong_comment": "To @{trim(outputs('Check_the_email')?['body']?['data']?['to'])}: @{outputs('Check_the_email')?['body']?['data']?['subject']}",
+                      "item/zhisong_changes": "@{if(empty(body('Changes')), '', string(body('Changes')))}",
+                      "item/zhisong_payload": "@{string(setProperty(setProperty(setProperty(json('{}'), 'to', trim(outputs('Check_the_email')?['body']?['data']?['to'])), 'subject', outputs('Check_the_email')?['body']?['data']?['subject']), 'body', outputs('Check_the_email')?['body']?['data']?['body']))}",
+                      "item/zhisong_Invoice@odata.bind": "/zhisong_invoices(@{outputs('Invoice_row')?['body']?['zhisong_invoiceid']})"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "runAfter": {
+                "Check_the_email": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              },
+              "else": {
+                "actions": {}
+              },
+              "expression": {
+                "equals": [
+                  "@outputs('Check_the_email')?['body']?['data']?['decision']",
+                  "send"
+                ]
+              },
+              "type": "If"
+            },
+            "Was_it_sent": {
+              "actions": {},
+              "runAfter": {
+                "Send_or_not": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              },
+              "else": {
+                "actions": {
+                  "Log_not_sent": {
+                    "runAfter": {},
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "zhisong_invoicedecisionlogs",
+                        "item/zhisong_name": "Query drafted - Not sent",
+                        "item/zhisong_step": 999990007,
+                        "item/zhisong_outcome": "Not sent",
+                        "item/zhisong_actor": "Automatic",
+                        "item/zhisong_comment": "@{if(equals(outputs('Check_the_email')?['body']?['data']?['decision'], 'discard'), 'The AP officer discarded the email.', if(equals(outputs('Check_the_email')?['body']?['data']?['decision'], 'send'), 'Outlook did not accept the email.', 'Nobody checked the email in time, or the card was not delivered.'))}",
+                        "item/zhisong_Invoice@odata.bind": "/zhisong_invoices(@{outputs('Invoice_row')?['body']?['zhisong_invoiceid']})"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "Tell_the_channel": {
+                    "runAfter": {
+                      "Log_not_sent": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_teams",
+                        "operationId": "PostMessageToConversation",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                      },
+                      "parameters": {
+                        "poster": "Flow bot",
+                        "location": "Channel",
+                        "body/recipient/groupId": "@parameters('Teams team ID (zhisong_TeamId)')",
+                        "body/recipient/channelId": "@parameters('Teams channel ID (zhisong_ChannelId)')",
+                        "body/messageBody": "<p>No email was sent to the supplier: <b>@{replace(replace(string(coalesce(outputs('Invoice_row')?['body']?['zhisong_invoicenumber'], '')), '&', '&amp;'), '<', '&lt;')}</b> from @{replace(replace(string(coalesce(outputs('Invoice_row')?['body']?['zhisong_suppliername'], '')), '&', '&amp;'), '<', '&lt;')}</p><p>@{if(equals(outputs('Check_the_email')?['body']?['data']?['decision'], 'discard'), 'The AP officer discarded the email.', if(equals(outputs('Check_the_email')?['body']?['data']?['decision'], 'send'), 'Outlook did not accept the email.', 'Nobody checked the email in time, or the card was not delivered.'))} @{if(equals(outputs('Last_decision')?['body/value']?[0]?['zhisong_step'], 999990013), 'The invoice goes back to the approver.', 'The invoice stays rejected.')}</p>"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "Is_it_still_on_hold": {
+                    "actions": {
+                      "Back_to_the_approver": {
+                        "runAfter": {},
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "UpdateOnlyRecord",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                          },
+                          "parameters": {
+                            "entityName": "zhisong_invoices",
+                            "recordId": "@outputs('Invoice_row')?['body']?['zhisong_invoiceid']",
+                            "item/zhisong_status": 999990000
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        }
+                      }
+                    },
+                    "runAfter": {
+                      "Tell_the_channel": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "else": {
+                      "actions": {}
+                    },
+                    "expression": {
+                      "equals": [
+                        "@equals(outputs('Last_decision')?['body/value']?[0]?['zhisong_step'], 999990013)",
+                        true
+                      ]
+                    },
+                    "type": "If"
+                  }
+                }
+              },
+              "expression": {
+                "equals": [
+                  "@actions('Send_the_email')?['status']",
+                  "Succeeded"
+                ]
+              },
+              "type": "If"
+            }
+          },
+          "runAfter": {
+            "Last_decision": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {}
+          },
+          "expression": {
+            "or": [
+              {
+                "and": [
+                  {
+                    "equals": [
+                      "@outputs('Invoice_row')?['body']?['zhisong_status']",
+                      999990004
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@outputs('Last_decision')?['body/value']?[0]?['zhisong_step']",
+                      999990006
+                    ]
+                  }
+                ]
+              },
+              {
+                "and": [
+                  {
+                    "equals": [
+                      "@outputs('Invoice_row')?['body']?['zhisong_status']",
+                      999990002
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@outputs('Last_decision')?['body/value']?[0]?['zhisong_step']",
+                      999990013
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "If"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

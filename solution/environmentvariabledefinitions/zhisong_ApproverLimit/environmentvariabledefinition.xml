@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="zhisong_ApproverLimit">
+  <defaultvalue>5000</defaultvalue>
+  <description default="Invoices above this total go to the finance manager.">
+    <label description="Invoices above this total go to the finance manager." languagecode="1033" />
+  </description>
+  <displayname default="AP approver limit">
+    <label description="AP approver limit" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

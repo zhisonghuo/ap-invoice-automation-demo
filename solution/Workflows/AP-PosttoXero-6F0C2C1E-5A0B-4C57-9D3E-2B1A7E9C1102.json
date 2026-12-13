@@ -1,0 +1,863 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_xero": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apxero"
+        },
+        "api": {
+          "name": "shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240",
+          "logicalName": "zhisong_XeroAccounting"
+        }
+      },
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apdataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apsharepoint"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_teams": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apteams"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "GST rate (zhisong_GstRate)": {
+          "type": "Float",
+          "metadata": {
+            "schemaName": "zhisong_GstRate",
+            "description": ""
+          }
+        },
+        "GST rounding tolerance (zhisong_GstRoundingTolerance)": {
+          "type": "Float",
+          "metadata": {
+            "schemaName": "zhisong_GstRoundingTolerance",
+            "description": ""
+          }
+        },
+        "Default payment terms (days) (zhisong_DefaultPaymentDays)": {
+          "type": "Float",
+          "metadata": {
+            "schemaName": "zhisong_DefaultPaymentDays",
+            "description": "Used for the bill's due date when the invoice does not show one."
+          }
+        },
+        "SharePoint site URL (zhisong_SiteUrl)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_SiteUrl",
+            "description": ""
+          }
+        },
+        "Teams team ID (zhisong_TeamId)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_TeamId",
+            "description": ""
+          }
+        },
+        "Teams channel ID (zhisong_ChannelId)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_ChannelId",
+            "description": ""
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "text"
+              ],
+              "properties": {
+                "text": {
+                  "title": "invoiceId",
+                  "type": "string",
+                  "description": "ID of the cleared invoice row to post",
+                  "x-ms-dynamically-added": true,
+                  "x-ms-content-hint": "TEXT"
+                }
+              }
+            }
+          }
+        }
+      },
+      "actions": {
+        "Respond": {
+          "runAfter": {},
+          "type": "Response",
+          "kind": "PowerApp",
+          "inputs": {
+            "statusCode": 200,
+            "body": {
+              "result": "accepted"
+            },
+            "schema": {
+              "type": "object",
+              "properties": {
+                "result": {
+                  "title": "result",
+                  "type": "string",
+                  "x-ms-dynamically-added": true
+                }
+              }
+            }
+          }
+        },
+        "Invoice_row": {
+          "runAfter": {
+            "Respond": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "GetItem",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "zhisong_invoices",
+              "recordId": "@triggerBody()?['text']"
+            },
+            "authentication": "@parameters('$authentication')"
+          }
+        },
+        "Only_if_cleared": {
+          "actions": {
+            "Read_and_check": {
+              "actions": {
+                "Invoice_data": {
+                  "runAfter": {},
+                  "type": "Compose",
+                  "inputs": "@json(outputs('Invoice_row')?['body']?['zhisong_extractedjson'])"
+                },
+                "Get_PO": {
+                  "runAfter": {
+                    "Invoice_data": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_xero",
+                      "operationId": "GetPurchaseOrderByNumber",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240"
+                    },
+                    "parameters": {
+                      "PurchaseOrder": "@outputs('Invoice_data')?['poNumber']"
+                    },
+                    "authentication": "@parameters('$authentication')",
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 3,
+                      "interval": "PT5S"
+                    }
+                  }
+                },
+                "Get_supplier": {
+                  "runAfter": {
+                    "Get_PO": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_xero",
+                      "operationId": "GetContact",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240"
+                    },
+                    "parameters": {
+                      "ContactID": "@outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['Contact']?['ContactID']"
+                    },
+                    "authentication": "@parameters('$authentication')",
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 3,
+                      "interval": "PT5S"
+                    }
+                  }
+                },
+                "Find_existing_bill": {
+                  "runAfter": {
+                    "Get_supplier": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_xero",
+                      "operationId": "FindInvoices",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240"
+                    },
+                    "parameters": {
+                      "ContactIDs": "@outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['Contact']?['ContactID']",
+                      "InvoiceNumbers": "@outputs('Invoice_data')?['invoiceNumber']",
+                      "Statuses": "DRAFT,SUBMITTED,AUTHORISED,PAID",
+                      "where": "Type==\"ACCPAY\"",
+                      "page": 1
+                    },
+                    "authentication": "@parameters('$authentication')",
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 3,
+                      "interval": "PT5S"
+                    }
+                  }
+                },
+                "PO_lines_with_a_code": {
+                  "runAfter": {
+                    "Find_existing_bill": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@coalesce(outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['LineItems'], json('[]'))",
+                    "where": "@not(empty(item()?['ItemCode']))"
+                  }
+                },
+                "Account_pairs": {
+                  "runAfter": {
+                    "PO_lines_with_a_code": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('PO_lines_with_a_code')",
+                    "select": "@concat('\"', replace(replace(item()?['ItemCode'], '\\', '\\\\'), '\"', '\\\"'), '\"', ':', '\"', replace(replace(coalesce(item()?['AccountCode'], ''), '\\', '\\\\'), '\"', '\\\"'), '\"')"
+                  }
+                },
+                "Accounts": {
+                  "runAfter": {
+                    "Account_pairs": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@json(concat('{', join(union(body('Account_pairs'), body('Account_pairs')), ','), '}'))"
+                },
+                "Bill_lines": {
+                  "runAfter": {
+                    "Accounts": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@outputs('Invoice_data')?['lines']",
+                    "select": {
+                      "ItemCode": "@if(empty(outputs('Accounts')?[coalesce(item()?['itemCode'], '')]), null, item()?['itemCode'])",
+                      "Description": "@item()?['description']",
+                      "Quantity": "@item()?['quantity']",
+                      "UnitAmount": "@item()?['unitPrice']",
+                      "LineAmount": "@item()?['amount']",
+                      "AccountCode": "@coalesce(outputs('Accounts')?[coalesce(item()?['itemCode'], '')], outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['LineItems']?[0]?['AccountCode'])",
+                      "TaxType": "INPUT"
+                    }
+                  }
+                },
+                "Line_amounts": {
+                  "runAfter": {
+                    "Bill_lines": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@outputs('Invoice_data')?['lines']",
+                    "select": "@coalesce(item()?['amount'], 0)"
+                  }
+                },
+                "Sum_of_lines": {
+                  "runAfter": {
+                    "Line_amounts": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@xpath(xml(json(concat('{\"r\":{\"a\":', string(body('Line_amounts')), '}}'))), 'sum(/r/a)')"
+                },
+                "Problem": {
+                  "runAfter": {
+                    "Sum_of_lines": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@if(or(empty(outputs('Invoice_data')?['poNumber']), empty(outputs('Get_supplier')?['body']?['Contacts']?[0]?['ContactID'])), 'No purchase order in Xero, so the supplier and account are unknown.', if(empty(outputs('Invoice_data')?['invoiceNumber']), 'The invoice has no number.', if(not(equals(replace(coalesce(outputs('Get_supplier')?['body']?['Contacts']?[0]?['TaxNumber'], ''), ' ', ''), coalesce(outputs('Invoice_row')?['body']?['zhisong_suppliertaxnumber'], ''))), 'The purchase order belongs to another supplier.', if(and(not(equals(outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['Status'], 'AUTHORISED')), equals(outputs('Invoice_row')?['body']?['zhisong_approverlevel'], 0), empty(outputs('Find_existing_bill')?['body']?['Invoices']?[0])), concat('The purchase order is ', outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['Status'], '.'), if(empty(outputs('Invoice_data')?['invoiceDate']), 'The invoice has no date.', if(or(greater(sub(outputs('Sum_of_lines'), coalesce(outputs('Invoice_data')?['subtotal'], 0)), 0.02), less(sub(outputs('Sum_of_lines'), coalesce(outputs('Invoice_data')?['subtotal'], 0)), sub(0, 0.02))), 'The invoice lines do not add up to the subtotal.', if(or(greater(sub(coalesce(outputs('Invoice_data')?['gst'], 0), mul(coalesce(outputs('Invoice_data')?['subtotal'], 0), parameters('GST rate (zhisong_GstRate)'))), parameters('GST rounding tolerance (zhisong_GstRoundingTolerance)')), less(sub(coalesce(outputs('Invoice_data')?['gst'], 0), mul(coalesce(outputs('Invoice_data')?['subtotal'], 0), parameters('GST rate (zhisong_GstRate)'))), sub(0, parameters('GST rounding tolerance (zhisong_GstRoundingTolerance)')))), 'The GST on the invoice is not what Xero would calculate.', if(or(greater(sub(coalesce(outputs('Invoice_data')?['total'], 0), add(coalesce(outputs('Invoice_data')?['subtotal'], 0), coalesce(outputs('Invoice_data')?['gst'], 0))), 0.02), less(sub(coalesce(outputs('Invoice_data')?['total'], 0), add(coalesce(outputs('Invoice_data')?['subtotal'], 0), coalesce(outputs('Invoice_data')?['gst'], 0))), sub(0, 0.02))), 'Subtotal plus GST is not the total.', ''))))))))"
+                }
+              },
+              "runAfter": {},
+              "type": "Scope"
+            },
+            "If_no_problem": {
+              "actions": {
+                "Post_the_bill": {
+                  "actions": {
+                    "Create_the_bill_if_missing": {
+                      "actions": {
+                        "Create_bill": {
+                          "runAfter": {},
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_xero",
+                              "operationId": "CreateBill",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240"
+                            },
+                            "parameters": {
+                              "Idempotency-Key": "@outputs('Invoice_row')?['body']?['zhisong_idempotencykey']",
+                              "body/Invoices": [
+                                {
+                                  "Type": "ACCPAY",
+                                  "Status": "AUTHORISED",
+                                  "LineAmountTypes": "Exclusive",
+                                  "Contact": {
+                                    "ContactID": "@outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['Contact']?['ContactID']"
+                                  },
+                                  "InvoiceNumber": "@outputs('Invoice_data')?['invoiceNumber']",
+                                  "Reference": "@outputs('Invoice_data')?['poNumber']",
+                                  "Date": "@outputs('Invoice_data')?['invoiceDate']",
+                                  "DueDate": "@if(empty(outputs('Invoice_data')?['dueDate']), formatDateTime(addDays(outputs('Invoice_data')?['invoiceDate'], int(first(split(string(parameters('Default payment terms (days) (zhisong_DefaultPaymentDays)')), '.')))), 'yyyy-MM-dd'), outputs('Invoice_data')?['dueDate'])",
+                                  "LineItems": "@body('Bill_lines')"
+                                }
+                              ]
+                            },
+                            "authentication": "@parameters('$authentication')",
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT5S"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "else": {
+                        "actions": {}
+                      },
+                      "expression": {
+                        "equals": [
+                          "@empty(outputs('Find_existing_bill')?['body']?['Invoices']?[0])",
+                          true
+                        ]
+                      },
+                      "type": "If"
+                    },
+                    "Save_bill_ID": {
+                      "runAfter": {
+                        "Create_the_bill_if_missing": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateOnlyRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "zhisong_invoices",
+                          "recordId": "@outputs('Invoice_row')?['body']?['zhisong_invoiceid']",
+                          "item/zhisong_xerobillid": "@coalesce(outputs('Find_existing_bill')?['body']?['Invoices']?[0]?['InvoiceID'], outputs('Create_bill')?['body']?['Invoices']?[0]?['InvoiceID'])"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Attach_the_PDF_if_missing": {
+                      "actions": {
+                        "Get_PDF": {
+                          "runAfter": {},
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "GetFileContentByPath",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                              "path": "@uriComponentToString(replace(outputs('Invoice_row')?['body']?['zhisong_pdfurl'], parameters('SharePoint site URL (zhisong_SiteUrl)'), ''))",
+                              "inferContentType": true
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          }
+                        },
+                        "Attach_PDF": {
+                          "runAfter": {
+                            "Get_PDF": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_xero",
+                              "operationId": "CreateBillAttachment",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240"
+                            },
+                            "parameters": {
+                              "InvoiceID": "@coalesce(outputs('Find_existing_bill')?['body']?['Invoices']?[0]?['InvoiceID'], outputs('Create_bill')?['body']?['Invoices']?[0]?['InvoiceID'])",
+                              "FileName": "@last(split(uriComponentToString(replace(outputs('Invoice_row')?['body']?['zhisong_pdfurl'], parameters('SharePoint site URL (zhisong_SiteUrl)'), '')), '/'))",
+                              "Idempotency-Key": "@concat(outputs('Invoice_row')?['body']?['zhisong_idempotencykey'], '-pdf')",
+                              "body": "@outputs('Get_PDF')?['body']"
+                            },
+                            "authentication": "@parameters('$authentication')",
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT5S"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Save_bill_ID": [
+                          "Succeeded"
+                        ]
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "expression": {
+                        "not": {
+                          "equals": [
+                            "@coalesce(outputs('Find_existing_bill')?['body']?['Invoices']?[0]?['HasAttachments'], false)",
+                            true
+                          ]
+                        }
+                      },
+                      "type": "If"
+                    },
+                    "Close_the_PO_if_open": {
+                      "actions": {
+                        "Mark_PO_billed": {
+                          "runAfter": {},
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_xero",
+                              "operationId": "UpdatePurchaseOrderStatus",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_zhisong-5fxero-20accounting-20ap-20demo-5fd9b7025546ea4240"
+                            },
+                            "parameters": {
+                              "PurchaseOrder": "@outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['PurchaseOrderID']",
+                              "Idempotency-Key": "@concat(outputs('Invoice_row')?['body']?['zhisong_idempotencykey'], '-po')",
+                              "body/Status": "BILLED"
+                            },
+                            "authentication": "@parameters('$authentication')",
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT5S"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Attach_the_PDF_if_missing": [
+                          "Succeeded"
+                        ]
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "expression": {
+                        "equals": [
+                          "@outputs('Get_PO')?['body']?['PurchaseOrders']?[0]?['Status']",
+                          "AUTHORISED"
+                        ]
+                      },
+                      "type": "If"
+                    },
+                    "Find_PDF_for_Posted": {
+                      "runAfter": {
+                        "Close_the_PO_if_open": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "GetFileMetadataByPath",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                          "path": "@uriComponentToString(replace(outputs('Invoice_row')?['body']?['zhisong_pdfurl'], parameters('SharePoint site URL (zhisong_SiteUrl)'), ''))"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Move_PDF_to_Posted": {
+                      "runAfter": {
+                        "Find_PDF_for_Posted": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "MoveFileAsync",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                          "parameters/sourceFileId": "@outputs('Find_PDF_for_Posted')?['body/Id']",
+                          "parameters/destinationDataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                          "parameters/destinationFolderPath": "/Invoices/Posted",
+                          "parameters/nameConflictBehavior": 2
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Save_posted": {
+                      "runAfter": {
+                        "Close_the_PO_if_open": [
+                          "Succeeded"
+                        ],
+                        "Move_PDF_to_Posted": [
+                          "Succeeded",
+                          "Failed",
+                          "Skipped",
+                          "TimedOut"
+                        ]
+                      },
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateOnlyRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "zhisong_invoices",
+                          "recordId": "@outputs('Invoice_row')?['body']?['zhisong_invoiceid']",
+                          "item/zhisong_status": 999990005,
+                          "item/zhisong_pdfurl": "@if(empty(outputs('Move_PDF_to_Posted')?['body/Path']), outputs('Invoice_row')?['body']?['zhisong_pdfurl'], concat(parameters('SharePoint site URL (zhisong_SiteUrl)'), replace(coalesce(outputs('Move_PDF_to_Posted')?['body/Path'], ''), ' ', '%20')))"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "runAfter": {},
+                  "type": "Scope"
+                }
+              },
+              "runAfter": {
+                "Read_and_check": [
+                  "Succeeded"
+                ]
+              },
+              "else": {
+                "actions": {}
+              },
+              "expression": {
+                "equals": [
+                  "@outputs('Problem')",
+                  ""
+                ]
+              },
+              "type": "If"
+            },
+            "Was_it_posted": {
+              "actions": {
+                "Log_posted": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "CreateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "zhisong_invoicedecisionlogs",
+                      "item/zhisong_name": "Posted - OK",
+                      "item/zhisong_step": 999990009,
+                      "item/zhisong_outcome": "OK",
+                      "item/zhisong_actor": "Automatic",
+                      "item/zhisong_comment": "@{if(empty(outputs('Create_bill')?['body']?['Invoices']?[0]), 'Found the existing bill', 'Created the bill')}: @{formatNumber(coalesce(outputs('Create_bill')?['body']?['Invoices']?[0]?['Total'], outputs('Find_existing_bill')?['body']?['Invoices']?[0]?['Total']), '0.00')} AUD, due @{take(coalesce(outputs('Create_bill')?['body']?['Invoices']?[0]?['DueDateString'], outputs('Find_existing_bill')?['body']?['Invoices']?[0]?['DueDateString'], ''), 10)}@{if(equals(actions('Move_PDF_to_Posted')?['status'], 'Succeeded'), '', '. The PDF was not moved to Posted.')}",
+                      "item/zhisong_httpstatus": "@coalesce(outputs('Create_bill')?['statusCode'], outputs('Find_existing_bill')?['statusCode'])",
+                      "item/zhisong_attempts": "@add(length(coalesce(actions('Create_bill')?['retryHistory'], json('[]'))), 1)",
+                      "item/zhisong_idempotencykey": "@outputs('Invoice_row')?['body']?['zhisong_idempotencykey']",
+                      "item/zhisong_payload": "@{string(json(concat('{\"billId\":\"', coalesce(outputs('Find_existing_bill')?['body']?['Invoices']?[0]?['InvoiceID'], outputs('Create_bill')?['body']?['Invoices']?[0]?['InvoiceID']), '\"}')))}",
+                      "item/zhisong_Invoice@odata.bind": "/zhisong_invoices(@{outputs('Invoice_row')?['body']?['zhisong_invoiceid']})"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "runAfter": {
+                "If_no_problem": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              },
+              "else": {
+                "actions": {
+                  "Failed_steps": {
+                    "runAfter": {},
+                    "type": "Query",
+                    "inputs": {
+                      "from": "@result('Post_the_bill')",
+                      "where": "@equals(item()?['status'], 'Failed')"
+                    }
+                  },
+                  "Xero_said": {
+                    "runAfter": {
+                      "Failed_steps": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "type": "Compose",
+                    "inputs": "@take(if(contains(string(outputs('Create_bill')?['body']), 'ValidationErrors'), string(outputs('Create_bill')?['body']?['Elements']?[0]?['ValidationErrors']), string(outputs('Create_bill')?['body'])), 1000)"
+                  },
+                  "Reason": {
+                    "runAfter": {
+                      "Xero_said": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "type": "Compose",
+                    "inputs": "@if(not(empty(outputs('Problem'))), outputs('Problem'), if(equals(outputs('Get_PO')?['statusCode'], 404), 'There is no purchase order with this number in Xero.', if(equals(actions('Create_bill')?['status'], 'Failed'), concat('Xero did not accept the bill. ', outputs('Xero_said')), concat('Stopped at: ', if(empty(body('Failed_steps')), 'reading the purchase order, supplier or bills in Xero', replace(string(first(body('Failed_steps'))?['name']), '_', ' '))))))"
+                  },
+                  "Find_PDF_for_Parked": {
+                    "runAfter": {
+                      "Reason": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_sharepointonline",
+                        "operationId": "GetFileMetadataByPath",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                      },
+                      "parameters": {
+                        "dataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                        "path": "@uriComponentToString(replace(outputs('Invoice_row')?['body']?['zhisong_pdfurl'], parameters('SharePoint site URL (zhisong_SiteUrl)'), ''))"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "Move_PDF_to_Parked": {
+                    "runAfter": {
+                      "Find_PDF_for_Parked": [
+                        "Succeeded"
+                      ]
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_sharepointonline",
+                        "operationId": "MoveFileAsync",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                      },
+                      "parameters": {
+                        "dataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                        "parameters/sourceFileId": "@outputs('Find_PDF_for_Parked')?['body/Id']",
+                        "parameters/destinationDataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                        "parameters/destinationFolderPath": "/Invoices/Parked",
+                        "parameters/nameConflictBehavior": 2
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "Save_parked": {
+                    "runAfter": {
+                      "Move_PDF_to_Parked": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "UpdateOnlyRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "zhisong_invoices",
+                        "recordId": "@outputs('Invoice_row')?['body']?['zhisong_invoiceid']",
+                        "item/zhisong_status": 999990006,
+                        "item/zhisong_pdfurl": "@if(empty(outputs('Move_PDF_to_Parked')?['body/Path']), outputs('Invoice_row')?['body']?['zhisong_pdfurl'], concat(parameters('SharePoint site URL (zhisong_SiteUrl)'), replace(coalesce(outputs('Move_PDF_to_Parked')?['body/Path'], ''), ' ', '%20')))"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "Log_write_back_failed": {
+                    "runAfter": {
+                      "Save_parked": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "zhisong_invoicedecisionlogs",
+                        "item/zhisong_name": "Write-back failed - Parked",
+                        "item/zhisong_step": 999990010,
+                        "item/zhisong_outcome": "Parked",
+                        "item/zhisong_actor": "Automatic",
+                        "item/zhisong_comment": "@{take(coalesce(outputs('Reason'), 'See the flow run for the reason.'), 4000)}",
+                        "item/zhisong_httpstatus": "@outputs('Create_bill')?['statusCode']",
+                        "item/zhisong_attempts": "@add(length(coalesce(actions('Create_bill')?['retryHistory'], json('[]'))), 1)",
+                        "item/zhisong_idempotencykey": "@outputs('Invoice_row')?['body']?['zhisong_idempotencykey']",
+                        "item/zhisong_Invoice@odata.bind": "/zhisong_invoices(@{outputs('Invoice_row')?['body']?['zhisong_invoiceid']})"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  },
+                  "Tell_the_channel": {
+                    "runAfter": {
+                      "Log_write_back_failed": [
+                        "Succeeded",
+                        "Failed",
+                        "Skipped",
+                        "TimedOut"
+                      ]
+                    },
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": {
+                        "connectionName": "shared_teams",
+                        "operationId": "PostMessageToConversation",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                      },
+                      "parameters": {
+                        "poster": "Flow bot",
+                        "location": "Channel",
+                        "body/recipient/groupId": "@parameters('Teams team ID (zhisong_TeamId)')",
+                        "body/recipient/channelId": "@parameters('Teams channel ID (zhisong_ChannelId)')",
+                        "body/messageBody": "<p>Not posted to Xero: <b>@{replace(replace(string(coalesce(outputs('Invoice_row')?['body']?['zhisong_invoicenumber'], '')), '&', '&amp;'), '<', '&lt;')}</b> from @{replace(replace(string(coalesce(outputs('Invoice_row')?['body']?['zhisong_suppliername'], '')), '&', '&amp;'), '<', '&lt;')}</p><p>@{replace(replace(string(coalesce(outputs('Reason'), '')), '&', '&amp;'), '<', '&lt;')}</p><p>@{if(empty(coalesce(outputs('Find_existing_bill')?['body']?['Invoices']?[0]?['InvoiceID'], outputs('Create_bill')?['body']?['Invoices']?[0]?['InvoiceID'])), 'No bill was created.', 'The bill exists in Xero, but a later step failed.')} <a href=\"@{if(empty(outputs('Move_PDF_to_Parked')?['body/Path']), outputs('Invoice_row')?['body']?['zhisong_pdfurl'], concat(parameters('SharePoint site URL (zhisong_SiteUrl)'), replace(coalesce(outputs('Move_PDF_to_Parked')?['body/Path'], ''), ' ', '%20')))}\">Open the PDF</a></p>"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "expression": {
+                "equals": [
+                  "@actions('Save_posted')?['status']",
+                  "Succeeded"
+                ]
+              },
+              "type": "If"
+            }
+          },
+          "runAfter": {
+            "Invoice_row": [
+              "Succeeded"
+            ]
+          },
+          "else": {
+            "actions": {}
+          },
+          "expression": {
+            "or": [
+              {
+                "equals": [
+                  "@outputs('Invoice_row')?['body']?['zhisong_status']",
+                  999990003
+                ]
+              },
+              {
+                "equals": [
+                  "@outputs('Invoice_row')?['body']?['zhisong_status']",
+                  999990006
+                ]
+              },
+              {
+                "and": [
+                  {
+                    "equals": [
+                      "@outputs('Invoice_row')?['body']?['zhisong_status']",
+                      999990001
+                    ]
+                  },
+                  {
+                    "equals": [
+                      "@outputs('Invoice_row')?['body']?['zhisong_approverlevel']",
+                      0
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "type": "If"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

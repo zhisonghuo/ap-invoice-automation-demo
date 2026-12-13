@@ -1,0 +1,513 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apoutlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apsharepoint"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apdataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "AP shared mailbox (zhisong_SharedMailbox)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_SharedMailbox",
+            "description": ""
+          }
+        },
+        "SharePoint site URL (zhisong_SiteUrl)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_SiteUrl",
+            "description": ""
+          }
+        },
+        "Document Intelligence endpoint (zhisong_DiEndpoint)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_DiEndpoint",
+            "description": ""
+          }
+        },
+        "Document Intelligence key (zhisong_DiKey)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_DiKey",
+            "description": "Value set only in the environment; never exported with a value."
+          }
+        }
+      },
+      "triggers": {
+        "When_an_invoice_email_arrives": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_office365",
+              "operationId": "SharedMailboxOnNewEmailV2",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+            },
+            "parameters": {
+              "mailboxAddress": "@parameters('AP shared mailbox (zhisong_SharedMailbox)')",
+              "folderId": "Inbox",
+              "includeAttachments": true,
+              "hasAttachments": false
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "recurrence": {
+            "frequency": "Minute",
+            "interval": 1
+          },
+          "splitOn": "@triggerOutputs()?['body/value']"
+        }
+      },
+      "actions": {
+        "PDF_attachments": {
+          "type": "Query",
+          "runAfter": {},
+          "inputs": {
+            "from": "@coalesce(triggerOutputs()?['body/attachments'], json('[]'))",
+            "where": "@endsWith(toLower(coalesce(item()?['name'], '')), '.pdf')"
+          }
+        },
+        "Any_PDF": {
+          "type": "If",
+          "runAfter": {
+            "PDF_attachments": [
+              "Succeeded"
+            ]
+          },
+          "expression": {
+            "greater": [
+              "@length(body('PDF_attachments'))",
+              0
+            ]
+          },
+          "actions": {
+            "For_each_PDF": {
+              "type": "Foreach",
+              "runAfter": {},
+              "foreach": "@body('PDF_attachments')",
+              "actions": {
+                "Intake_key": {
+                  "type": "Compose",
+                  "runAfter": {},
+                  "inputs": "@take(concat(triggerOutputs()?['body/internetMessageId'], '|', items('For_each_PDF')?['name'], '|', string(length(items('For_each_PDF')?['contentBytes']))), 400)"
+                },
+                "Find_existing_row": {
+                  "type": "OpenApiConnection",
+                  "runAfter": {
+                    "Intake_key": [
+                      "Succeeded"
+                    ]
+                  },
+                  "inputs": {
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "zhisong_invoices",
+                      "$select": "zhisong_invoiceid,zhisong_status",
+                      "$filter": "zhisong_intakekey eq '@{replace(outputs('Intake_key'), '''', '''''')}'",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                },
+                "Only_if_this_PDF_is_new": {
+                  "type": "If",
+                  "runAfter": {
+                    "Find_existing_row": [
+                      "Succeeded"
+                    ]
+                  },
+                  "expression": {
+                    "equals": [
+                      "@length(outputs('Find_existing_row')?['body/value'])",
+                      0
+                    ]
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "actions": {
+                    "Read_the_invoice": {
+                      "type": "Scope",
+                      "runAfter": {},
+                      "actions": {
+                        "Save_PDF_to_Inbox": {
+                          "type": "OpenApiConnection",
+                          "runAfter": {},
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "CreateFile",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('SharePoint site URL (zhisong_SiteUrl)')",
+                              "folderPath": "/Invoices/Inbox/@{formatDateTime(triggerOutputs()?['body/receivedDateTime'], 'yyyy-MM-dd')}",
+                              "name": "@{formatDateTime(triggerOutputs()?['body/receivedDateTime'], 'HHmmss')}-@{replace(replace(items('For_each_PDF')?['name'], '#', ''), '%', '')}",
+                              "body": "@base64ToBinary(items('For_each_PDF')?['contentBytes'])"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runtimeConfiguration": {
+                            "contentTransfer": {
+                              "transferMode": "Chunked"
+                            }
+                          }
+                        },
+                        "Start_reading_the_PDF": {
+                          "type": "Http",
+                          "runAfter": {
+                            "Save_PDF_to_Inbox": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "method": "POST",
+                            "headers": {
+                              "Ocp-Apim-Subscription-Key": "@parameters('Document Intelligence key (zhisong_DiKey)')",
+                              "Content-Type": "application/json"
+                            },
+                            "uri": "@{parameters('Document Intelligence endpoint (zhisong_DiEndpoint)')}@{if(endsWith(parameters('Document Intelligence endpoint (zhisong_DiEndpoint)'), '/'), '', '/')}documentintelligence/documentModels/prebuilt-invoice:analyze?api-version=2024-11-30",
+                            "body": {
+                              "base64Source": "@items('For_each_PDF')?['contentBytes']"
+                            },
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 3,
+                              "interval": "PT5S"
+                            }
+                          },
+                          "operationOptions": "DisableAsyncPattern",
+                          "runtimeConfiguration": {
+                            "secureData": {
+                              "properties": [
+                                "inputs"
+                              ]
+                            }
+                          }
+                        },
+                        "Wait_for_the_result": {
+                          "type": "Until",
+                          "runAfter": {
+                            "Start_reading_the_PDF": [
+                              "Succeeded"
+                            ]
+                          },
+                          "expression": "@contains(createArray('succeeded', 'failed'), coalesce(body('Get_result')?['status'], 'running'))",
+                          "limit": {
+                            "count": 20,
+                            "timeout": "PT3M"
+                          },
+                          "actions": {
+                            "Wait_5_seconds": {
+                              "type": "Wait",
+                              "runAfter": {},
+                              "inputs": {
+                                "interval": {
+                                  "count": 5,
+                                  "unit": "Second"
+                                }
+                              }
+                            },
+                            "Get_result": {
+                              "type": "Http",
+                              "runAfter": {
+                                "Wait_5_seconds": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": {
+                                "method": "GET",
+                                "uri": "@{outputs('Start_reading_the_PDF')?['headers']?['Operation-Location']}",
+                                "headers": {
+                                  "Ocp-Apim-Subscription-Key": "@parameters('Document Intelligence key (zhisong_DiKey)')"
+                                },
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 3,
+                                  "interval": "PT5S"
+                                }
+                              },
+                              "runtimeConfiguration": {
+                                "secureData": {
+                                  "properties": [
+                                    "inputs"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "Fields": {
+                          "type": "Compose",
+                          "runAfter": {
+                            "Wait_for_the_result": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": "@body('Get_result')['analyzeResult']['documents'][0]['fields']"
+                        },
+                        "Invoice_lines": {
+                          "type": "Select",
+                          "runAfter": {
+                            "Fields": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "from": "@coalesce(outputs('Fields')?['Items']?['valueArray'], json('[]'))",
+                            "select": {
+                              "description": "@coalesce(item()?['valueObject']?['Description']?['valueString'], '')",
+                              "itemCode": "@coalesce(item()?['valueObject']?['ProductCode']?['valueString'], '')",
+                              "quantity": "@item()?['valueObject']?['Quantity']?['valueNumber']",
+                              "unitPrice": "@item()?['valueObject']?['UnitPrice']?['valueCurrency']?['amount']",
+                              "amount": "@item()?['valueObject']?['Amount']?['valueCurrency']?['amount']"
+                            }
+                          }
+                        },
+                        "Invoice": {
+                          "type": "Compose",
+                          "runAfter": {
+                            "Invoice_lines": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "supplierName": "@coalesce(outputs('Fields')?['VendorName']?['valueString'], outputs('Fields')?['VendorName']?['content'])",
+                            "supplierTaxNumber": "@coalesce(outputs('Fields')?['VendorTaxId']?['valueString'], outputs('Fields')?['VendorTaxId']?['content'])",
+                            "invoiceNumber": "@coalesce(outputs('Fields')?['InvoiceId']?['valueString'], outputs('Fields')?['InvoiceId']?['content'])",
+                            "invoiceDate": "@outputs('Fields')?['InvoiceDate']?['valueDate']",
+                            "dueDate": "@outputs('Fields')?['DueDate']?['valueDate']",
+                            "poNumber": "@coalesce(outputs('Fields')?['PurchaseOrder']?['valueString'], outputs('Fields')?['PurchaseOrder']?['content'])",
+                            "currency": "AUD",
+                            "subtotal": "@outputs('Fields')?['SubTotal']?['valueCurrency']?['amount']",
+                            "gst": "@outputs('Fields')?['TotalTax']?['valueCurrency']?['amount']",
+                            "total": "@outputs('Fields')?['InvoiceTotal']?['valueCurrency']?['amount']",
+                            "lines": "@body('Invoice_lines')",
+                            "fieldConfidence": {
+                              "supplierTaxNumber": "@outputs('Fields')?['VendorTaxId']?['confidence']",
+                              "invoiceNumber": "@outputs('Fields')?['InvoiceId']?['confidence']",
+                              "invoiceDate": "@outputs('Fields')?['InvoiceDate']?['confidence']",
+                              "poNumber": "@outputs('Fields')?['PurchaseOrder']?['confidence']",
+                              "total": "@outputs('Fields')?['InvoiceTotal']?['confidence']",
+                              "gst": "@outputs('Fields')?['TotalTax']?['confidence']",
+                              "supplierName": "@outputs('Fields')?['VendorName']?['confidence']"
+                            }
+                          }
+                        },
+                        "Lowest_confidence": {
+                          "type": "Compose",
+                          "runAfter": {
+                            "Invoice": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": "@min(coalesce(outputs('Fields')?['VendorTaxId']?['confidence'], 0), coalesce(outputs('Fields')?['InvoiceId']?['confidence'], 0), coalesce(outputs('Fields')?['InvoiceDate']?['confidence'], 0), coalesce(outputs('Fields')?['PurchaseOrder']?['confidence'], 0), coalesce(outputs('Fields')?['InvoiceTotal']?['confidence'], 0), coalesce(outputs('Fields')?['TotalTax']?['confidence'], 0))"
+                        },
+                        "Create_invoice_row": {
+                          "type": "OpenApiConnection",
+                          "runAfter": {
+                            "Lowest_confidence": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "CreateRecord",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "zhisong_invoices",
+                              "item/zhisong_name": "@{coalesce(outputs('Invoice')?['supplierName'], 'Unknown supplier')} - @{coalesce(outputs('Invoice')?['invoiceNumber'], 'no number')}",
+                              "item/zhisong_suppliername": "@outputs('Invoice')?['supplierName']",
+                              "item/zhisong_invoicenumber": "@outputs('Invoice')?['invoiceNumber']",
+                              "item/zhisong_invoicedate": "@outputs('Invoice')?['invoiceDate']",
+                              "item/zhisong_ponumber": "@outputs('Invoice')?['poNumber']",
+                              "item/zhisong_subtotal": "@outputs('Invoice')?['subtotal']",
+                              "item/zhisong_gst": "@outputs('Invoice')?['gst']",
+                              "item/zhisong_total": "@outputs('Invoice')?['total']",
+                              "item/zhisong_suppliertaxnumber": "@replace(replace(replace(replace(replace(toUpper(coalesce(outputs('Invoice')?['supplierTaxNumber'], '')), 'ABN', ''), ' ', ''), '-', ''), ':', ''), '.', '')",
+                              "item/zhisong_status": 999990000,
+                              "item/zhisong_minconfidence": "@outputs('Lowest_confidence')",
+                              "item/zhisong_extractedjson": "@{string(outputs('Invoice'))}",
+                              "item/zhisong_intakekey": "@outputs('Intake_key')",
+                              "item/zhisong_pdfurl": "@{parameters('SharePoint site URL (zhisong_SiteUrl)')}@{replace(outputs('Save_PDF_to_Inbox')?['body/Path'], ' ', '%20')}"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          }
+                        },
+                        "Log_extracted": {
+                          "type": "OpenApiConnection",
+                          "runAfter": {
+                            "Create_invoice_row": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "CreateRecord",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "zhisong_invoicedecisionlogs",
+                              "item/zhisong_name": "Extracted - OK",
+                              "item/zhisong_step": 999990000,
+                              "item/zhisong_outcome": "OK",
+                              "item/zhisong_actor": "@triggerOutputs()?['body/from']",
+                              "item/zhisong_comment": "@{items('For_each_PDF')?['name']} | lowest confidence @{outputs('Lowest_confidence')}",
+                              "item/zhisong_Invoice@odata.bind": "/zhisong_invoices(@{outputs('Create_invoice_row')?['body/zhisong_invoiceid']})"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          }
+                        }
+                      }
+                    },
+                    "Log_reading_failed": {
+                      "type": "OpenApiConnection",
+                      "runAfter": {
+                        "Read_the_invoice": [
+                          "Failed",
+                          "TimedOut"
+                        ]
+                      },
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "CreateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "zhisong_invoicedecisionlogs",
+                          "item/zhisong_name": "Extracted - Failed",
+                          "item/zhisong_step": 999990000,
+                          "item/zhisong_outcome": "Failed",
+                          "item/zhisong_actor": "@triggerOutputs()?['body/from']",
+                          "item/zhisong_comment": "Could not read @{items('For_each_PDF')?['name']}. See the flow run for the reason."
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  }
+                },
+                "Row_to_validate": {
+                  "type": "Compose",
+                  "runAfter": {
+                    "Only_if_this_PDF_is_new": [
+                      "Succeeded"
+                    ]
+                  },
+                  "inputs": "@coalesce(outputs('Create_invoice_row')?['body/zhisong_invoiceid'], if(equals(outputs('Find_existing_row')?['body/value']?[0]?['zhisong_status'], 999990000), outputs('Find_existing_row')?['body/value']?[0]?['zhisong_invoiceid'], ''), '')"
+                },
+                "If_there_is_a_row": {
+                  "type": "If",
+                  "runAfter": {
+                    "Row_to_validate": [
+                      "Succeeded"
+                    ]
+                  },
+                  "expression": {
+                    "not": {
+                      "equals": [
+                        "@outputs('Row_to_validate')",
+                        ""
+                      ]
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "actions": {
+                    "Validate_invoice": {
+                      "type": "Workflow",
+                      "runAfter": {},
+                      "inputs": {
+                        "host": {
+                          "workflowReferenceName": "6f0c2c1e-5a0b-4c57-9d3e-2b1a7e9c1101"
+                        },
+                        "body": {
+                          "text": "@outputs('Row_to_validate')"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {
+              "Log_skipped": {
+                "type": "OpenApiConnection",
+                "runAfter": {},
+                "inputs": {
+                  "host": {
+                    "connectionName": "shared_commondataserviceforapps",
+                    "operationId": "CreateRecord",
+                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                  },
+                  "parameters": {
+                    "entityName": "zhisong_invoicedecisionlogs",
+                    "item/zhisong_name": "Extracted - Skipped - no PDF",
+                    "item/zhisong_step": 999990000,
+                    "item/zhisong_outcome": "Skipped - no PDF",
+                    "item/zhisong_actor": "@triggerOutputs()?['body/from']",
+                    "item/zhisong_comment": "@take(coalesce(triggerOutputs()?['body/subject'], '(no subject)'), 200)"
+                  },
+                  "authentication": "@parameters('$authentication')"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

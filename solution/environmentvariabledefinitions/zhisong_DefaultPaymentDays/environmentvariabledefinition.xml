@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="zhisong_DefaultPaymentDays">
+  <defaultvalue>14</defaultvalue>
+  <description default="Used for the bill's due date when the invoice does not show one.">
+    <label description="Used for the bill's due date when the invoice does not show one." languagecode="1033" />
+  </description>
+  <displayname default="Default payment terms (days)">
+    <label description="Default payment terms (days)" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

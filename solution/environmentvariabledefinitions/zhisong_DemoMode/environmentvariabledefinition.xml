@@ -1,0 +1,14 @@
+<environmentvariabledefinition schemaname="zhisong_DemoMode">
+  <defaultvalue>no</defaultvalue>
+  <description default="Yes = reminder and escalation hours are read as minutes.">
+    <label description="Yes = reminder and escalation hours are read as minutes." languagecode="1033" />
+  </description>
+  <displayname default="Demo mode">
+    <label description="Demo mode" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000002</type>
+</environmentvariabledefinition>

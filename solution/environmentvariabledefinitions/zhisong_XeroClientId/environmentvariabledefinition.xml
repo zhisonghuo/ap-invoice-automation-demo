@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="zhisong_XeroClientId">
+  <description default="Used by the Xero connector. The client secret is entered in the connector, not here.">
+    <label description="Used by the Xero connector. The client secret is entered in the connector, not here." languagecode="1033" />
+  </description>
+  <displayname default="Xero app client ID">
+    <label description="Xero app client ID" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

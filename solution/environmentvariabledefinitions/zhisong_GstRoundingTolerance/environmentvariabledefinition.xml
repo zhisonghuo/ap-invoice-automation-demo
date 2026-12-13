@@ -1,0 +1,11 @@
+<environmentvariabledefinition schemaname="zhisong_GstRoundingTolerance">
+  <defaultvalue>0.05</defaultvalue>
+  <displayname default="GST rounding tolerance">
+    <label description="GST rounding tolerance" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

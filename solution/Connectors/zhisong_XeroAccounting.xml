@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Connector xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <connectorid>0a0f626f-d0f5-f111-84ec-6045bd08102e</connectorid>
+  <description>The few Xero accounting operations an accounts payable automation needs: purchase orders, suppliers, items and supplier bills.</description>
+  <displayname>Xero Accounting AP Demo</displayname>
+  <iconbrandcolor>#007ee5</iconbrandcolor>
+  <name>zhisong_XeroAccounting</name>
+  <connectortype>1</connectortype>
+  <openapidefinition>/Connector/zhisong_XeroAccounting_openapidefinition.json</openapidefinition>
+  <connectionparameters>/Connector/zhisong_XeroAccounting_connectionparameters.json</connectionparameters>
+  <policytemplateinstances>/Connector/zhisong_XeroAccounting_policytemplateinstances.json</policytemplateinstances>
+  <iconblob>/Connector/zhisong_XeroAccounting_iconblob.Png</iconblob>
+</Connector>

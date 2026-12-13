@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="zhisong_DiKey">
+  <description default="Value set only in the environment; never exported with a value.">
+    <label description="Value set only in the environment; never exported with a value." languagecode="1033" />
+  </description>
+  <displayname default="Document Intelligence key">
+    <label description="Document Intelligence key" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

@@ -73,11 +73,11 @@ More detail, with who decides what: **[Business flow](docs/business-flow.md)**.
 
 ## Built so that a mistake does not become a payment
 
-- **No double bills.** The flow looks for the bill before creating it, and sends an idempotency key as a second layer.
-- **In doubt, it stops.** If the supplier, the GST or the sums do not fit, the invoice is parked and the team is told. Nothing is posted.
+- **No double bills.** It looks in Xero first. If the bill is already there, it does not create a second one.
+- **In doubt, it stops.** If the supplier, the GST or the sums do not fit, nothing goes into Xero and the team gets a message.
 - **Corrections are checked again.** A value changed by a person goes through the same rules.
 - **The AI never sends anything.** It drafts; a person presses Send. The address comes from Xero, never from the invoice.
-- **No secrets in the solution.** The export holds names of settings, not their values.
+- **Passwords and keys stay private.** They are kept in your own environment, not in the files of this project.
 
 ## What can be changed
 

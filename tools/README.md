@@ -4,6 +4,8 @@
 |---|---|
 | `check_public.py` | Public-safety scan run before every push (tenant names, keys, tokens, private deny-list). |
 | `envfile.py` | Reads/updates the private `.env` file (`%LOCALAPPDATA%\ap-invoice-demo\.env`, never committed). |
+| `make_agent_eval.py` | Writes the eight evaluation cases for the supplier email agent (`test-set/agent_eval.csv`). |
+| `check_agent_answers.py` | Checks an evaluation export against the agent's fixed rules; `--publish` writes `docs/evaluate-results.csv`. |
 | `xero_auth.py` | Xero OAuth 2.0 sign-in (`login`, once) and token refresh (`get_session()`, `check`). |
 
 ## Xero app and scopes

@@ -1,0 +1,43 @@
+# AP - Exception approval: live test, 2026-12-12 and 2026-12-13 (synthetic invoices, Xero Demo Company AU)
+
+Times are UTC, taken from the decision log. Two demo accounts answered the cards: the AP approver and the
+finance manager (Ava Harper, a made-up person). The buttons were pressed by an AI assistant in their Teams
+windows, with the account owner's permission, so these times show how fast the flow is, not how fast people are.
+
+T4  CIT-3305  PRICE_VARIANCE (173.25 instead of 165.00, +5.0%)
+  08:30:14  card to the AP approver
+  08:31:13  Approved, with a comment
+  08:31:31  bill in Xero: 1,905.75 AUD, due 2026-12-17
+
+T6  RFM-0871  PO_NOT_FOUND. Nobody answers, so it goes to the finance manager
+  demo settings (1 and 2 minutes)
+    08:07:55  card to the AP approver
+    08:08:57  reminder
+    08:09:58  escalated to the finance manager
+  longer settings (4 and 8 hours), second round
+    09:29:03  card to the AP approver
+    13:29:05  reminder
+    17:29:08  escalated to the finance manager
+    00:51:23  (next day) Rejected by Ava Harper: "We have no purchase order PO-9999 and did not order these goods."
+    00:51:51  AI draft "Invoice RFM-0871 not accepted", shown to the AP approver
+    00:53:13  Send pressed, email sent to the address from the supplier's Xero record
+  End state: Rejected, PDF in the Rejected folder, no bill in Xero. The card did not offer Approve.
+
+T7  CIT-3318  OVER_LIMIT (7,800.00 AUD), straight to the finance manager
+  09:12:05  card to the finance manager
+  09:22:45  Approved by Ava Harper
+  09:23:00  bill in Xero: 7,800.00 AUD, due 2026-12-22
+
+T8  RFM-0872  LOW_CONFIDENCE (poor scan)
+  09:12:06  card to the AP approver
+  09:13:38  invoice date corrected, 2026-12-06 -> 2026-12-08; before and after are in the log
+  09:13:46  checked again by the rules: nothing left to decide
+  09:13:58  NOT posted: "The purchase order belongs to another supplier."
+
+Found and fixed
+  T8: the correction step saved the ABN with spaces, so posting did not recognise the supplier. The invoice was
+  parked and nothing wrong was posted. Fixed with a test. The end-to-end run in docs/ shows whether it now posts.
+  T7, T8: the first checks stopped because the Xero connection had lost its secret. They were logged as Failed
+  and nothing was posted.
+
+Not covered: the Discard button, a card that cannot be delivered, and a supplier with no email address in Xero.

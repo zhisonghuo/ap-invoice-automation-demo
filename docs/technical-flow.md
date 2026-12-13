@@ -6,6 +6,7 @@ For what it does and who decides, see the [business flow](business-flow.md).
 ## Flows and systems
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
 
 subgraph IN["INTAKE"]
@@ -59,19 +60,21 @@ end
 F2 -- "orders, contacts, items, bills" --> X1
 F5 -- "bill, PDF, order status" --> X1
 
-classDef people fill:#10243f,stroke:#2f81f7,color:#cfe4ff
-classDef auto fill:#231a3a,stroke:#a371f7,color:#e3d6ff
-classDef ai fill:#0f2a1a,stroke:#3fb950,color:#c9f5d5
-classDef rules fill:#33161a,stroke:#f85149,color:#ffd2cf
-classDef store fill:#2e2410,stroke:#d29922,color:#ffe9b0
-classDef ext fill:#0e2a30,stroke:#39c5cf,color:#bdf0f7
-classDef email fill:#33172a,stroke:#db61a2,color:#ffd1e8
+classDef people fill:#dbeafe,stroke:#2563eb,color:#111827
+classDef auto fill:#ede9fe,stroke:#7c3aed,color:#111827
+classDef ai fill:#dcfce7,stroke:#16a34a,color:#111827
+classDef rules fill:#fee2e2,stroke:#dc2626,color:#111827
+classDef store fill:#fef3c7,stroke:#b45309,color:#111827
+classDef ext fill:#cffafe,stroke:#0891b2,color:#111827
+classDef email fill:#fce7f3,stroke:#db2777,color:#111827
 class M1,F1,F2,F3,F4,F5,F6,T1 auto
 class Z1,P1 ai
 class Z2 rules
 class S1 store
 class X1 ext
 class O1 email
+classDef stage fill:none,stroke:#8b98a5
+class IN,AZ,PP,M365,XERO stage
 ```
 
 All flows work with the same two Dataverse tables: **Invoice** (one row per PDF) and **Invoice Decision Log** (one row per step).
@@ -90,6 +93,7 @@ Check again exists because Validate and Approval cannot call each other: Power A
 ## Posting to Xero without a double bill
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
   P0["⚙️ Invoice is cleared<br/>approved, or no rule failed"]
   P1["🔗 Read order, supplier and existing bills"]
@@ -110,12 +114,12 @@ flowchart TB
   P6 -- "fails" --> P8
   P8 -. "an administrator runs it again:<br/>only the missing steps are done" .-> P0
 
-classDef auto fill:#231a3a,stroke:#a371f7,color:#e3d6ff
-classDef store fill:#2e2410,stroke:#d29922,color:#ffe9b0
-classDef ext fill:#0e2a30,stroke:#39c5cf,color:#bdf0f7
-classDef alert fill:#33200e,stroke:#f0883e,color:#ffd9b5
-classDef done fill:#1c2433,stroke:#8b98a5,color:#cdd6e3
-classDef decision fill:#2e2a10,stroke:#e3b341,color:#fff3c4
+classDef auto fill:#ede9fe,stroke:#7c3aed,color:#111827
+classDef store fill:#fef3c7,stroke:#b45309,color:#111827
+classDef ext fill:#cffafe,stroke:#0891b2,color:#111827
+classDef alert fill:#ffedd5,stroke:#ea580c,color:#111827
+classDef done fill:#e5e7eb,stroke:#6b7280,color:#111827
+classDef decision fill:#fef9c3,stroke:#a16207,color:#111827
 class P0 auto
 class P1,P4,P6 ext
 class P5 store

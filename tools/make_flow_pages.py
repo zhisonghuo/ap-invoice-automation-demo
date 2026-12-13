@@ -29,7 +29,7 @@ def diagrams(text: str) -> list[str]:
 
 def panel(source: str) -> str:
     colours = re.findall(r"classDef (\w+) .*?stroke:(#\w+)", source)
-    legend = "".join(f'<span><i class="dot" style="background:{colour}"></i> {LEGEND[name]}</span>' for name, colour in colours)
+    legend = "".join(f'<span><i class="dot" style="background:{colour}"></i> {LEGEND[name]}</span>' for name, colour in colours if name in LEGEND)
     return (f'<div class="legend">{legend}</div>\n<div class="diagram"><div class="zoom-ctrl">{BUTTONS}</div>'
             f'<div class="zoom-hint">Scroll to zoom &middot; drag to pan</div>\n<pre class="mermaid">\n{html.escape(source, quote=False)}</pre></div>')
 

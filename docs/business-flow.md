@@ -20,6 +20,7 @@ All suppliers, invoices and people are made up. For flows, systems and security 
 ## The flow
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420}}}%%
 flowchart TB
 
 subgraph S1["1 · THE INVOICE ARRIVES"]
@@ -81,15 +82,15 @@ E3 -.-> F1
 D3 -.-> F1
 B3 -.-> F1
 
-classDef people fill:#10243f,stroke:#2f81f7,color:#cfe4ff
-classDef auto fill:#231a3a,stroke:#a371f7,color:#e3d6ff
-classDef ai fill:#0f2a1a,stroke:#3fb950,color:#c9f5d5
-classDef rules fill:#33161a,stroke:#f85149,color:#ffd2cf
-classDef store fill:#2e2410,stroke:#d29922,color:#ffe9b0
-classDef email fill:#33172a,stroke:#db61a2,color:#ffd1e8
-classDef alert fill:#33200e,stroke:#f0883e,color:#ffd9b5
-classDef done fill:#1c2433,stroke:#8b98a5,color:#cdd6e3
-classDef decision fill:#2e2a10,stroke:#e3b341,color:#fff3c4
+classDef people fill:#dbeafe,stroke:#2563eb,color:#111827
+classDef auto fill:#ede9fe,stroke:#7c3aed,color:#111827
+classDef ai fill:#dcfce7,stroke:#16a34a,color:#111827
+classDef rules fill:#fee2e2,stroke:#dc2626,color:#111827
+classDef store fill:#fef3c7,stroke:#b45309,color:#111827
+classDef email fill:#fce7f3,stroke:#db2777,color:#111827
+classDef alert fill:#ffedd5,stroke:#ea580c,color:#111827
+classDef done fill:#e5e7eb,stroke:#6b7280,color:#111827
+classDef decision fill:#fef9c3,stroke:#a16207,color:#111827
 class A1,D2 people
 class C1 auto
 class A3,D1 ai
@@ -99,6 +100,8 @@ class D3 email
 class C3,E3 alert
 class B3,D4,E2 done
 class B2,C2,E1 decision
+classDef stage fill:none,stroke:#8b98a5
+class S1,S2,S3,S4,S5,S6 stage
 ```
 
 ## Who does what

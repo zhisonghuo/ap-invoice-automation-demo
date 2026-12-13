@@ -13,20 +13,28 @@ It is a working demo on **synthetic data**: all suppliers, invoices and people a
 The short version:
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 300}}}%%
 flowchart LR
-    A[Invoice email<br/>shared mailbox] --> B[PDF saved<br/>in SharePoint]
-    B --> C[Fields read by<br/>Document Intelligence]
-    C --> D{Rules engine<br/>Python, Azure Functions}
-    D -- no problem --> G[Bill in Xero<br/>PDF attached, PO closed]
-    D -- duplicate --> R[Rejected<br/>and logged]
-    D -- needs a decision --> E[Approval card<br/>in Teams]
-    E -- approve --> G
-    E -- correct a value --> D
-    E -- query or reject --> F[AI drafts the email<br/>a person sends it]
-    F --> S[Supplier]
+    A["Invoice email"] --> C["AI reads<br/>the PDF"]
+    C --> D{"Rules<br/>check"}
+    D -- "all good" --> G["Bill in Xero<br/>with the PDF"]
+    D -- "duplicate" --> R["Rejected<br/>and logged"]
+    D -- "problem" --> E["A person decides<br/>in Teams"]
+    E -- "approve" --> G
+    E -- "query or reject" --> F["AI drafts an email,<br/>a person sends it"]
+classDef auto fill:#ede9fe,stroke:#7c3aed,color:#111827
+classDef ai fill:#dcfce7,stroke:#16a34a,color:#111827
+classDef rules fill:#fee2e2,stroke:#dc2626,color:#111827
+classDef ext fill:#cffafe,stroke:#0891b2,color:#111827
+classDef done fill:#e5e7eb,stroke:#6b7280,color:#111827
+class A,E auto
+class C,F ai
+class D rules
+class G ext
+class R done
 ```
 
-Every step also writes a row to the decision log in Dataverse: who or what decided, when, why, and any value that was changed.
+A corrected value is checked again by the same rules. Every step also writes a row to the decision log in Dataverse: who or what decided, when, why, and any value that was changed.
 
 ## The rules
 

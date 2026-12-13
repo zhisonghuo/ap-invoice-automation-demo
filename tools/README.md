@@ -6,6 +6,7 @@
 | `envfile.py` | Reads/updates the private `.env` file (`%LOCALAPPDATA%\ap-invoice-demo\.env`, never committed). |
 | `make_agent_eval.py` | Writes the eight evaluation cases for the supplier email agent (`test-set/agent_eval.csv`). |
 | `check_agent_answers.py` | Checks an evaluation export against the agent's fixed rules; `--publish` writes `docs/evaluate-results.csv`. |
+| `make_flow_pages.py` | Builds the interactive pages `docs/*-flow.html` (zoom, full screen) from the Markdown pages. Run it after changing one. |
 | `seed_xero.py` | Creates the suppliers, items and purchase orders in the Xero Demo Company. Safe to run again. |
 | `reset_demo.py` | Puts the demo back to its starting point. Shows what it would change; `--yes` does it. |
 | `run_test_set.py` | Sends T1 to T8 to the shared mailbox, says which Teams button each test needs, compares the results with `test-set/expected.csv` and writes `docs/test-run-<date>.md`. |

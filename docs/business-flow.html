@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AP Invoice Automation: the business flow</title>
+<!-- Built by tools/make_flow_pages.py from docs/business-flow.md. Change that file, not this one. -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2e; --panel2:#1b2335; --ink:#e7ecf5; --muted:#93a0b8;
+    --line:#2b3651; --accent:#3fb950;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  header{padding:28px 40px 18px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#131a29,#0f1420)}
+  header h1{margin:0 0 4px;font-size:24px;font-weight:650;letter-spacing:.2px}
+  header p{margin:2px 0;color:var(--muted);font-size:13.5px}
+  .wrap{padding:6px 40px 70px;max-width:1500px}
+  .wrap p,.wrap li{color:var(--muted);font-size:13.5px;max-width:980px}
+  a{color:#79b8ff}
+  h2{font-size:17px;margin:38px 0 6px;color:var(--accent);font-weight:600}
+  h2 .sub{color:var(--muted);font-weight:400;font-size:13px;margin-left:8px}
+  .lead{color:var(--muted);font-size:13.5px;margin:0 0 16px;max-width:980px}
+
+  .legend{display:flex;gap:20px;flex-wrap:wrap;margin:14px 0 22px;font-size:12.5px}
+  .legend span{display:inline-flex;align-items:center;gap:8px;color:var(--muted)}
+  .dot{width:13px;height:13px;border-radius:4px;display:inline-block}
+
+  .diagram{position:relative;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:0;overflow:hidden;height:78vh;min-height:560px}
+  .mermaid{margin:0;font-size:14px;width:100%;height:100%}
+  .mermaid svg{width:100%;height:100%;display:block;cursor:grab}
+  .mermaid svg:active{cursor:grabbing}
+  .zoom-ctrl{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:6px;z-index:10}
+  .zoom-ctrl button{width:38px;height:38px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);font-size:18px;font-weight:600;border-radius:9px;cursor:pointer;display:flex;
+    align-items:center;justify-content:center;transition:background .15s,border-color .15s;line-height:1}
+  .zoom-ctrl button:hover{background:#243149;border-color:var(--c-input)}
+  .zoom-ctrl button.wide{font-size:11px;letter-spacing:.3px}
+  .diagram.fit{height:640px}
+  .diagram:fullscreen{height:100vh;border-radius:0;border:none;background:var(--bg)}
+  .diagram.maximized{position:fixed;inset:0;z-index:1000;height:100vh;min-height:100vh;
+    border-radius:0;border:none;background:var(--bg)}
+  body.no-scroll{overflow:hidden}
+  .zoom-hint{position:absolute;bottom:12px;left:16px;color:var(--muted);font-size:11.5px;
+    background:rgba(15,20,32,.7);padding:4px 10px;border-radius:8px;pointer-events:none}
+
+  table{border-collapse:collapse;width:100%;font-size:12.5px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
+  table th,table td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  table th{background:var(--panel2);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  table tr:last-child td{border-bottom:none}
+  table code{background:#0d1320;border:1px solid var(--line);border-radius:5px;
+    padding:1px 6px;font-family:Consolas,monospace;font-size:11.5px;color:#9ecbff}
+  .note{color:var(--muted);font-size:12.5px;margin-top:10px}
+  .pill{display:inline-block;padding:1px 9px;border-radius:20px;font-size:10.5px;font-weight:700;letter-spacing:.3px}
+  .p-a{background:rgba(47,129,247,.18);color:#79b8ff}
+  .p-b{background:rgba(63,185,80,.18);color:#7ee2a8}
+  .p-c{background:rgba(210,153,34,.2);color:#e3b341}
+  .p-alert{background:rgba(240,136,62,.2);color:#f4b78e}
+</style>
+</head>
+<body>
+<header>
+  <h1>AP Invoice Automation: the business flow</h1>
+  <p>What happens to a supplier invoice from the moment it arrives, who decides what, and what nobody has to type any more.
+All suppliers, invoices and people are made up. For flows, systems and security see the <a href="technical-flow.html">technical flow</a>.</p>
+</header>
+<div class="wrap">
+<h2>What it does</h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>What it means for the team</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reads the invoice</td>
+<td>Supplier, number, date, purchase order, lines, GST and total are taken from the PDF. Nobody types them</td>
+</tr>
+<tr>
+<td>Checks it against the purchase order</td>
+<td>Right supplier, right price, right quantity, order still open</td>
+</tr>
+<tr>
+<td>Stops double payments</td>
+<td>The same invoice sent twice is rejected, even when the number is typed differently</td>
+</tr>
+<tr>
+<td>Only asks when needed</td>
+<td>A clean invoice goes straight into Xero. A problem goes to a person, with the reason</td>
+</tr>
+<tr>
+<td>Decides in Teams</td>
+<td>The card shows invoice and order together. Approve, correct, reject or ask the supplier</td>
+</tr>
+<tr>
+<td>Does not forget</td>
+<td>A reminder after 24 hours, the finance manager after 48</td>
+</tr>
+<tr>
+<td>Writes the supplier email</td>
+<td>AI drafts it in plain words. A person checks it and presses Send</td>
+</tr>
+<tr>
+<td>Creates the bill in Xero</td>
+<td>With the PDF attached, and the purchase order marked as billed</td>
+</tr>
+<tr>
+<td>Keeps the story</td>
+<td>Who decided what, when and why, with every changed value</td>
+</tr>
+</tbody>
+</table>
+<h2>The flow</h2>
+<div class="legend"><span><i class="dot" style="background:#2f81f7"></i> People</span><span><i class="dot" style="background:#a371f7"></i> Automation and Teams</span><span><i class="dot" style="background:#3fb950"></i> AI</span><span><i class="dot" style="background:#f85149"></i> Rules</span><span><i class="dot" style="background:#d29922"></i> Storage and log</span><span><i class="dot" style="background:#db61a2"></i> Email</span><span><i class="dot" style="background:#f0883e"></i> Reminder or alert</span><span><i class="dot" style="background:#8b98a5"></i> End</span><span><i class="dot" style="background:#e3b341"></i> Decision</span></div>
+<div class="diagram"><div class="zoom-ctrl"><button class="zoomIn" title="Zoom in">+</button><button class="zoomOut" title="Zoom out">−</button><button class="zoomFit wide" title="Fit">FIT</button><button class="zoomReset wide" title="Reset">1:1</button><button class="zoomFull" title="Full screen">⛶</button></div><div class="zoom-hint">Scroll to zoom &middot; drag to pan</div>
+<pre class="mermaid">
+flowchart TB
+
+subgraph S1["1 · THE INVOICE ARRIVES"]
+direction TB
+  A1["👤 Supplier emails a PDF invoice&lt;br/&gt;to the accounts payable mailbox"]
+  A2[/"📁 The PDF is saved&lt;br/&gt;in the invoice library"/]
+  A3["🤖 AI reads the invoice&lt;br/&gt;supplier, number, date, order, lines, GST, total"]
+  A1 --&gt; A2 --&gt; A3
+end
+
+subgraph S2["2 · AUTOMATIC CHECK"]
+direction TB
+  B1["🧮 Compared with the purchase order in Xero&lt;br/&gt;Seen before? Right supplier, price and quantity?&lt;br/&gt;GST correct? Within the limit? Easy to read?"]
+  B2{"Result"}
+  B3(["🗑 Duplicate: rejected&lt;br/&gt;the team gets a message"])
+  B1 --&gt; B2
+  B2 -- "duplicate" --&gt; B3
+end
+A3 --&gt; B1
+
+subgraph S3["3 · A PERSON DECIDES, IN TEAMS"]
+direction TB
+  C1["📋 Card with the invoice, the order and the reason&lt;br/&gt;up to 5,000 AUD: AP approver&lt;br/&gt;above 5,000 AUD: finance manager"]
+  C2{"Decision"}
+  C3["⏰ No answer?&lt;br/&gt;24 hours: reminder&lt;br/&gt;48 hours: finance manager"]
+  C1 --&gt; C2
+  C2 -. "waiting" .-&gt; C3
+  C3 -. "new card" .-&gt; C1
+end
+B2 -- "something is wrong" --&gt; C1
+C2 -- "correct a value" --&gt; B1
+
+subgraph S4["4 · EMAIL TO THE SUPPLIER"]
+direction TB
+  D1["🤖 AI drafts a short, polite email&lt;br/&gt;what is wrong and what we need"]
+  D2["👤 AP officer checks it,&lt;br/&gt;changes it if needed, presses Send"]
+  D3[/"✉️ The supplier gets the email"/]
+  D4(["↩ A corrected invoice&lt;br/&gt;starts again at step 1"])
+  D1 --&gt; D2 --&gt; D3 -.-&gt; D4
+end
+C2 -- "reject, or ask the supplier" --&gt; D1
+
+subgraph S5["5 · INTO XERO"]
+direction TB
+  E1{"Last safety check&lt;br/&gt;supplier, sums and GST fit,&lt;br/&gt;bill not there yet?"}
+  E2(["✅ Bill created in Xero&lt;br/&gt;PDF attached, order marked as billed"])
+  E3["⚠️ Parked, nothing is posted&lt;br/&gt;the team gets a message"]
+  E1 -- "yes" --&gt; E2
+  E1 -- "no" --&gt; E3
+end
+B2 -- "all good" --&gt; E1
+C2 -- "approve" --&gt; E1
+
+subgraph S6["6 · THE RECORD"]
+  F1[("🗄 Decision log&lt;br/&gt;every step, every decision, every changed value")]
+end
+E2 -.-&gt; F1
+E3 -.-&gt; F1
+D3 -.-&gt; F1
+B3 -.-&gt; F1
+
+classDef people fill:#10243f,stroke:#2f81f7,color:#cfe4ff
+classDef auto fill:#231a3a,stroke:#a371f7,color:#e3d6ff
+classDef ai fill:#0f2a1a,stroke:#3fb950,color:#c9f5d5
+classDef rules fill:#33161a,stroke:#f85149,color:#ffd2cf
+classDef store fill:#2e2410,stroke:#d29922,color:#ffe9b0
+classDef email fill:#33172a,stroke:#db61a2,color:#ffd1e8
+classDef alert fill:#33200e,stroke:#f0883e,color:#ffd9b5
+classDef done fill:#1c2433,stroke:#8b98a5,color:#cdd6e3
+classDef decision fill:#2e2a10,stroke:#e3b341,color:#fff3c4
+class A1,D2 people
+class C1 auto
+class A3,D1 ai
+class B1 rules
+class A2,F1 store
+class D3 email
+class C3,E3 alert
+class B3,D4,E2 done
+class B2,C2,E1 decision
+</pre></div>
+<h2>Who does what</h2>
+<table>
+<thead>
+<tr>
+<th>Person</th>
+<th>Does</th>
+<th>Does not have to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AP approver</td>
+<td>Decides on invoices with a problem, up to 5,000 AUD</td>
+<td>Look up the order: it is on the card</td>
+</tr>
+<tr>
+<td>Finance manager</td>
+<td>Decides above 5,000 AUD, and when the approver does not answer</td>
+<td>See the clean invoices</td>
+</tr>
+<tr>
+<td>AP officer</td>
+<td>Checks the drafted supplier email and presses Send</td>
+<td>Write it</td>
+</tr>
+<tr>
+<td>Supplier</td>
+<td>Gets a clear email and sends a corrected invoice</td>
+<td>Call to ask what happened</td>
+</tr>
+</tbody>
+</table>
+<p>In the demo, one person is both AP approver and AP officer.</p>
+<h2>When does a person have to decide?</h2>
+<table>
+<thead>
+<tr>
+<th>What is wrong</th>
+<th>Example from the test set</th>
+<th>Can it be approved as it is?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Price above the order by more than 2%</td>
+<td>173.25 an hour instead of 165.00</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>More than was ordered</td>
+<td></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Total above 5,000 AUD</td>
+<td>7,800.00, goes to the finance manager</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Order already billed</td>
+<td></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Poor scan</td>
+<td>A smudge over the date</td>
+<td>Yes, after comparing the values with the PDF</td>
+</tr>
+<tr>
+<td>Order number unknown, or somebody else's</td>
+<td>PO-9999 does not exist</td>
+<td>No: correct it, reject it or ask the supplier</td>
+</tr>
+<tr>
+<td>GST is not 10%, or no valid ABN</td>
+<td>127.50 instead of 85.00</td>
+<td>No: correct it, reject it or ask the supplier</td>
+</tr>
+</tbody>
+</table>
+<p>The limits are settings. The finance team can change them without changing a flow.</p>
+<h2>Seen in the test run</h2>
+<p>Two clean invoices went from email to bill in about a minute with nobody involved. Three invoices with a problem were in Xero 13 to 25 seconds after the
+answer in Teams. One copy was rejected, and two invoices ended with an email to the supplier instead of a bill. See the <a href="https://github.com/zhisonghuo/ap-invoice-automation-demo/blob/main/docs/test-run-2026-12-13.md">full report</a>.</p>
+</div>
+<script>
+  mermaid.initialize({
+    startOnLoad:false, theme:"dark",
+    flowchart:{ useMaxWidth:false, curve:"basis", nodeSpacing:36, rankSpacing:52 },
+    themeVariables:{ primaryColor:"#1b2335", primaryBorderColor:"#2f81f7",
+      lineColor:"#5a6b8c", fontFamily:"Segoe UI, sans-serif", fontSize:"14px",
+      clusterBkg:"#141b2b", clusterBorder:"#2b3651", titleColor:"#e7ecf5" }
+  });
+  function setUp(panel) {
+    const svg = panel.querySelector(".mermaid svg");
+    if (!svg) return;
+    svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.maxWidth = "none";
+    const pz = svgPanZoom(svg, { zoomEnabled:true, controlIconsEnabled:false, fit:true, center:true,
+      minZoom:0.2, maxZoom:12, zoomScaleSensitivity:0.35, dblClickZoomEnabled:false });
+    const button = (name) => panel.querySelector("." + name);
+    const safeFit = () => {
+      const r = svg.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      try { pz.resize(); pz.fit(); pz.center(); } catch (e) { /* non-invertible matrix */ }
+    };
+    button("zoomIn").onclick = () => pz.zoomIn();
+    button("zoomOut").onclick = () => pz.zoomOut();
+    button("zoomFit").onclick = safeFit;
+    button("zoomReset").onclick = () => { pz.resetZoom(); pz.center(); };
+    const fullBtn = button("zoomFull");
+    const refit = () => setTimeout(safeFit, 150);
+    const setLabel = (on) => { fullBtn.textContent = on ? "✕" : "⛶"; fullBtn.title = on ? "Exit full screen (Esc)" : "Full screen"; };
+    const overlay = (on) => { panel.classList.toggle("maximized", on); document.body.classList.toggle("no-scroll", on); setLabel(on); refit(); };
+    fullBtn.onclick = () => {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (panel.classList.contains("maximized")) { overlay(false); return; }
+      if (panel.requestFullscreen) { panel.requestFullscreen().catch(() => overlay(true)); } else { overlay(true); }
+    };
+    document.addEventListener("fullscreenchange", () => { setLabel(document.fullscreenElement === panel); refit(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panel.classList.contains("maximized")) overlay(false); });
+    let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(safeFit, 150); });
+    setTimeout(safeFit, 120);
+  }
+  mermaid.run({ querySelector:".mermaid" }).then(() => document.querySelectorAll(".diagram").forEach(setUp));
+</script>
+</body>
+</html>

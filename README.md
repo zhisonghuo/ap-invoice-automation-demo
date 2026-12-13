@@ -9,6 +9,9 @@ It is a working demo on **synthetic data**: all suppliers, invoices and people a
 
 ## How it works
 
+**[Business flow](docs/business-flow.md)**: what it does and who decides. **[Technical flow](docs/technical-flow.md)**: the flows, systems and security.
+The short version:
+
 ```mermaid
 flowchart LR
     A[Invoice email<br/>shared mailbox] --> B[PDF saved<br/>in SharePoint]
@@ -60,16 +63,16 @@ No answer: a reminder after 24 hours, the finance manager after 48. All limits a
 | [`setup`](setup), [`infra`](infra) | Scripts for Microsoft 365, Dataverse and Azure (Bicep) |
 | [`tools`](tools) | Demo data, reset, end-to-end run, privacy scan |
 | [`test-set`](test-set) | Eight test invoices and what should happen to each |
-| [`docs`](docs), [`proof`](proof) | Test report, AI evaluation, results of the live tests |
+| [`docs`](docs), [`proof`](proof) | Business and technical flow, test report, AI evaluation, results of the live tests |
 
 ## Tests
 
-- **250 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
+- **255 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
 - **End-to-end run** with real emails, Teams cards and Xero bills: [report](docs/test-run-2026-12-13.md). Clean invoices took about a minute from email to bill.
 - **AI emails**, eight cases: 8 of 8 have the right meaning, 8 of 8 follow the fixed rules, 7 of 8 pass the quality grader. The eighth lost its point for
   keeping an internal approval limit out of the email, which is what it is told to do ([details](proof/agent-evaluation-2026-12-13.txt)).
 
-**Not tested yet:** discarding a drafted email, the AI agent or Teams being unavailable, a supplier without an email address in Xero, Xero's rate limit,
+**Not tested yet:** a corrected invoice with the same number coming in after a query, discarding a drafted email, the AI agent or Teams being unavailable, a supplier without an email address in Xero, Xero's rate limit,
 and importing the solution into a second environment.
 
 ## Run it yourself

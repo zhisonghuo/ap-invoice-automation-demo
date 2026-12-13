@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{title}}</title>
+<!-- Built by tools/make_flow_pages.py from docs/{{source}}. Change that file, not this one. -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1420; --panel:#161d2e; --panel2:#1b2335; --ink:#e7ecf5; --muted:#93a0b8;
+    --line:#2b3651; --accent:#3fb950;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.5}
+  header{padding:28px 40px 18px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#131a29,#0f1420)}
+  header h1{margin:0 0 4px;font-size:24px;font-weight:650;letter-spacing:.2px}
+  header p{margin:2px 0;color:var(--muted);font-size:13.5px}
+  .wrap{padding:6px 40px 70px;max-width:1500px}
+  .wrap p,.wrap li{color:var(--muted);font-size:13.5px;max-width:980px}
+  a{color:#79b8ff}
+  h2{font-size:17px;margin:38px 0 6px;color:var(--accent);font-weight:600}
+  h2 .sub{color:var(--muted);font-weight:400;font-size:13px;margin-left:8px}
+  .lead{color:var(--muted);font-size:13.5px;margin:0 0 16px;max-width:980px}
+
+  .legend{display:flex;gap:20px;flex-wrap:wrap;margin:14px 0 22px;font-size:12.5px}
+  .legend span{display:inline-flex;align-items:center;gap:8px;color:var(--muted)}
+  .dot{width:13px;height:13px;border-radius:4px;display:inline-block}
+
+  .diagram{position:relative;background:var(--panel);border:1px solid var(--line);
+    border-radius:14px;padding:0;overflow:hidden;height:78vh;min-height:560px}
+  .mermaid{margin:0;font-size:14px;width:100%;height:100%}
+  .mermaid svg{width:100%;height:100%;display:block;cursor:grab}
+  .mermaid svg:active{cursor:grabbing}
+  .zoom-ctrl{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:6px;z-index:10}
+  .zoom-ctrl button{width:38px;height:38px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);font-size:18px;font-weight:600;border-radius:9px;cursor:pointer;display:flex;
+    align-items:center;justify-content:center;transition:background .15s,border-color .15s;line-height:1}
+  .zoom-ctrl button:hover{background:#243149;border-color:var(--c-input)}
+  .zoom-ctrl button.wide{font-size:11px;letter-spacing:.3px}
+  .diagram.fit{height:640px}
+  .diagram:fullscreen{height:100vh;border-radius:0;border:none;background:var(--bg)}
+  .diagram.maximized{position:fixed;inset:0;z-index:1000;height:100vh;min-height:100vh;
+    border-radius:0;border:none;background:var(--bg)}
+  body.no-scroll{overflow:hidden}
+  .zoom-hint{position:absolute;bottom:12px;left:16px;color:var(--muted);font-size:11.5px;
+    background:rgba(15,20,32,.7);padding:4px 10px;border-radius:8px;pointer-events:none}
+
+  table{border-collapse:collapse;width:100%;font-size:12.5px;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:8px}
+  table th,table td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  table th{background:var(--panel2);color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+  table tr:last-child td{border-bottom:none}
+  table code{background:#0d1320;border:1px solid var(--line);border-radius:5px;
+    padding:1px 6px;font-family:Consolas,monospace;font-size:11.5px;color:#9ecbff}
+  .note{color:var(--muted);font-size:12.5px;margin-top:10px}
+  .pill{display:inline-block;padding:1px 9px;border-radius:20px;font-size:10.5px;font-weight:700;letter-spacing:.3px}
+  .p-a{background:rgba(47,129,247,.18);color:#79b8ff}
+  .p-b{background:rgba(63,185,80,.18);color:#7ee2a8}
+  .p-c{background:rgba(210,153,34,.2);color:#e3b341}
+  .p-alert{background:rgba(240,136,62,.2);color:#f4b78e}
+</style>
+</head>
+<body>
+<header>
+  <h1>{{title}}</h1>
+  {{lead}}
+</header>
+<div class="wrap">
+{{content}}
+</div>
+<script>
+  mermaid.initialize({
+    startOnLoad:false, theme:"dark",
+    flowchart:{ useMaxWidth:false, curve:"basis", nodeSpacing:36, rankSpacing:52 },
+    themeVariables:{ primaryColor:"#1b2335", primaryBorderColor:"#2f81f7",
+      lineColor:"#5a6b8c", fontFamily:"Segoe UI, sans-serif", fontSize:"14px",
+      clusterBkg:"#141b2b", clusterBorder:"#2b3651", titleColor:"#e7ecf5" }
+  });
+  function setUp(panel) {
+    const svg = panel.querySelector(".mermaid svg");
+    if (!svg) return;
+    svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.maxWidth = "none";
+    const pz = svgPanZoom(svg, { zoomEnabled:true, controlIconsEnabled:false, fit:true, center:true,
+      minZoom:0.2, maxZoom:12, zoomScaleSensitivity:0.35, dblClickZoomEnabled:false });
+    const button = (name) => panel.querySelector("." + name);
+    const safeFit = () => {
+      const r = svg.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      try { pz.resize(); pz.fit(); pz.center(); } catch (e) { /* non-invertible matrix */ }
+    };
+    button("zoomIn").onclick = () => pz.zoomIn();
+    button("zoomOut").onclick = () => pz.zoomOut();
+    button("zoomFit").onclick = safeFit;
+    button("zoomReset").onclick = () => { pz.resetZoom(); pz.center(); };
+    const fullBtn = button("zoomFull");
+    const refit = () => setTimeout(safeFit, 150);
+    const setLabel = (on) => { fullBtn.textContent = on ? "✕" : "⛶"; fullBtn.title = on ? "Exit full screen (Esc)" : "Full screen"; };
+    const overlay = (on) => { panel.classList.toggle("maximized", on); document.body.classList.toggle("no-scroll", on); setLabel(on); refit(); };
+    fullBtn.onclick = () => {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (panel.classList.contains("maximized")) { overlay(false); return; }
+      if (panel.requestFullscreen) { panel.requestFullscreen().catch(() => overlay(true)); } else { overlay(true); }
+    };
+    document.addEventListener("fullscreenchange", () => { setLabel(document.fullscreenElement === panel); refit(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && panel.classList.contains("maximized")) overlay(false); });
+    let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(safeFit, 150); });
+    setTimeout(safeFit, 120);
+  }
+  mermaid.run({ querySelector:".mermaid" }).then(() => document.querySelectorAll(".diagram").forEach(setUp));
+</script>
+</body>
+</html>

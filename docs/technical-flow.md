@@ -67,6 +67,10 @@ classDef rules fill:#fee2e2,stroke:#dc2626,color:#111827
 classDef store fill:#fef3c7,stroke:#b45309,color:#111827
 classDef ext fill:#cffafe,stroke:#0891b2,color:#111827
 classDef email fill:#fce7f3,stroke:#db2777,color:#111827
+%% empty corner for the zoom buttons on GitHub
+X1 ~~~ Z["&nbsp;<br/>&nbsp;<br/>&nbsp;"]
+classDef space fill:none,stroke:none,color:transparent
+class Z space
 class M1,F1,F2,F3,F4,F5,F6,T1 auto
 class Z1,P1 ai
 class Z2 rules

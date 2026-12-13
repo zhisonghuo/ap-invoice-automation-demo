@@ -125,7 +125,8 @@ In the demo, one person is both AP approver and AP officer.
 | Order already billed | | Yes |
 | Poor scan | A smudge over the date | Yes, after comparing the values with the PDF |
 | Order number unknown, or somebody else's | PO-9999 does not exist | No: correct it, reject it or ask the supplier |
-| GST is not 10%, or no valid ABN | 127.50 instead of 85.00 | No: correct it, reject it or ask the supplier |
+| GST is not 10% | 127.50 instead of 85.00 | No: ask the supplier for a corrected invoice, or reject it |
+| No valid ABN | | No: correct it, reject it or ask the supplier |
 
 The limits are settings. The finance team can change them without changing a flow.
 

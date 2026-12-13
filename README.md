@@ -69,7 +69,8 @@ class G ext
 class R done
 ```
 
-More detail, with who decides what: **[Business flow](docs/business-flow.md)**.
+More detail, with who decides what: **[Business flow](docs/business-flow.md)**. For the people who use it every day: **[Playbook](docs/playbook.md)**.
+A record of all eight test invoices: **[Decision log](docs/decision-log-sample.csv)**.
 
 ## Built so that a mistake does not become a payment
 
@@ -128,7 +129,7 @@ No answer: a reminder after 24 hours, the finance manager after 48. All limits a
 
 ### Tests
 
-- **255 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
+- **261 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
 - **End-to-end run** with real emails, Teams cards and Xero bills: [report](docs/test-run-2026-12-13.md). Clean invoices took about a minute from email to bill.
 - **AI emails**, eight cases: 8 of 8 have the right meaning, 8 of 8 follow the fixed rules, 7 of 8 pass the quality grader. The eighth lost its point for
   keeping an internal approval limit out of the email, which is what it is told to do ([details](proof/agent-evaluation-2026-12-13.txt)).

@@ -1,16 +1,47 @@
 # Accounts Payable (AP) Invoice Automation
 
-A supplier emails an invoice. This solution reads it, checks it against the purchase order, asks a person only when something is
-wrong, writes the email to the supplier if one is needed, and creates the bill in Xero. Every step is in a decision log.
+**Supplier invoices go from the mailbox into Xero without typing. People only step in when something is wrong.**
 
-It is a working demo on **synthetic data**: all suppliers, invoices and people are made up, and the bills go to the Xero Demo Company (AU).
+## What it is for
 
-**Result of the last full run: 8 of 8 test invoices ended as expected** ([report](docs/test-run-2026-12-13.md), including what went wrong first).
+In many companies, somebody opens every supplier invoice, types it into the accounting system, looks up the purchase order, and chases a manager
+for an approval. It is slow, and mistakes cost money: an invoice paid twice, a price that is higher than agreed, an approval that nobody can find later.
+
+This solution does the routine part by itself. It reads each invoice, compares it with the purchase order, and creates the bill in Xero. When something
+does not fit, it asks the right person in Microsoft Teams and shows what is wrong.
+
+**It may fit if your team**
+
+- receives supplier invoices as PDF files by email
+- works with purchase orders and checks invoices against them
+- uses Microsoft 365, and Xero for the accounts
+- needs approvals above a certain amount, and a record of who approved what
+
+## Main features
+
+| Feature | What it does for you |
+|---|---|
+| **Reads invoices automatically** | Supplier, invoice number, date, purchase order, lines, GST and total are taken from the PDF. Nobody types them |
+| **Checks every invoice against the order** | Is it the right supplier, the agreed price, the quantity ordered? Is the GST correct? Is the order still open? |
+| **Stops duplicates** | An invoice that was sent twice is rejected, even when the number is written differently |
+| **Sends clean invoices straight through** | If everything fits, the bill is created in Xero with the PDF attached. Nobody has to touch it |
+| **Asks for approval in Teams** | The approver sees the invoice, the order and the problem on one card, and can approve, correct, reject or ask the supplier |
+| **Respects your limits** | Invoices above 5,000 AUD go to the finance manager. You choose the limit |
+| **Reminds and escalates** | No answer after 24 hours: a reminder. After 48 hours: the finance manager is asked |
+| **Writes the email to the supplier** | AI drafts a polite message that explains the problem. A person checks it and presses Send |
+| **Keeps a full record** | Who decided what, when and why, and every value that was changed. Useful for questions and audits |
+
+## Three examples
+
+| What arrives | What happens |
+|---|---|
+| **A correct invoice** | The bill is in Xero about a minute after the email. Nobody does anything |
+| **The hourly rate is 173.25, but 165.00 was agreed** | The approver gets a card in Teams that shows both prices. After "Approve", the bill is in Xero in 13 seconds |
+| **The GST on the invoice is wrong** | No bill is created. AI drafts an email that asks the supplier for a corrected invoice, and a person sends it |
+
+These times are from the [test run](docs/test-run-2026-12-13.md), where all 8 test invoices ended as expected. The report also shows what went wrong first.
 
 ## How it works
-
-**[Business flow](docs/business-flow.md)**: what it does and who decides. **[Technical flow](docs/technical-flow.md)**: the flows, systems and security.
-The short version:
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 300}}}%%
@@ -38,9 +69,35 @@ class G ext
 class R done
 ```
 
-A corrected value is checked again by the same rules. Every step also writes a row to the decision log in Dataverse: who or what decided, when, why, and any value that was changed.
+More detail, with who decides what: **[Business flow](docs/business-flow.md)**.
 
-## The rules
+## Built so that a mistake does not become a payment
+
+- **No double bills.** The flow looks for the bill before creating it, and sends an idempotency key as a second layer.
+- **In doubt, it stops.** If the supplier, the GST or the sums do not fit, the invoice is parked and the team is told. Nothing is posted.
+- **Corrections are checked again.** A value changed by a person goes through the same rules.
+- **The AI never sends anything.** It drafts; a person presses Send. The address comes from Xero, never from the invoice.
+- **No secrets in the solution.** The export holds names of settings, not their values.
+
+## What can be changed
+
+- **Settings, without changing a flow:** approval limit, price tolerance, GST rate, reminder times, who approves.
+- **With some development:** more approval levels, other checks, other documents, or another accounting system in place of Xero. The checks are separate
+  from the connection to Xero, so they can stay.
+
+## About this demo
+
+This is a working demo on **synthetic data**. All suppliers, invoices and people are made up, and the bills go to the Xero Demo Company (AU).
+It is not a finished product: the last part of [Tests](#tests) lists what has not been tested yet.
+
+---
+
+## For technical readers
+
+Power Automate, Copilot Studio, Dataverse, Teams, SharePoint, Azure AI Document Intelligence, Azure Functions (Python) and a custom connector for the Xero API.
+Flows, systems, error handling and security: **[Technical flow](docs/technical-flow.md)**.
+
+### The rules
 
 | Reason code | Meaning | Default |
 |---|---|---|
@@ -54,15 +111,7 @@ A corrected value is checked again by the same rules. Every step also writes a r
 
 No answer: a reminder after 24 hours, the finance manager after 48. All limits are settings, not code.
 
-## Built so that a mistake does not become a payment
-
-- **No double bills.** The flow looks for the bill before creating it, and sends an idempotency key as a second layer.
-- **In doubt, it stops.** If the supplier, the GST or the sums do not fit, the invoice is parked and the team is told. Nothing is posted.
-- **Corrections are checked again.** A value changed by a person goes through the same rules.
-- **The AI never sends anything.** It drafts; a person presses Send. The address comes from Xero, never from the invoice.
-- **No secrets in the solution.** The export holds names of settings, not their values.
-
-## What is in here
+### What is in here
 
 | Folder | Content |
 |---|---|
@@ -77,7 +126,7 @@ No answer: a reminder after 24 hours, the finance manager after 48. All limits a
 | [`test-set`](test-set) | Eight test invoices and what should happen to each |
 | [`docs`](docs), [`proof`](proof) | Business and technical flow, test report, AI evaluation, results of the live tests |
 
-## Tests
+### Tests
 
 - **255 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
 - **End-to-end run** with real emails, Teams cards and Xero bills: [report](docs/test-run-2026-12-13.md). Clean invoices took about a minute from email to bill.
@@ -87,7 +136,7 @@ No answer: a reminder after 24 hours, the finance manager after 48. All limits a
 **Not tested yet:** a corrected invoice with the same number coming in after a query, discarding a drafted email, the AI agent or Teams being unavailable, a supplier without an email address in Xero, Xero's rate limit,
 and importing the solution into a second environment.
 
-## Run it yourself
+### Run it yourself
 
 You need a Power Platform environment with Copilot Studio, an Azure subscription and a free Xero developer app.
 
@@ -96,7 +145,7 @@ You need a Power Platform environment with Copilot Studio, an Azure subscription
 3. `python tools/seed_xero.py` creates the suppliers and purchase orders, and `python flows/deploy.py` the flows.
 4. `python tools/run_test_set.py` sends the eight invoices and compares the results ([more](tools/README.md)).
 
-## How it was built
+### How it was built
 
 Designed and reviewed by Zhisong Huo, and built together with an AI coding assistant (Claude Code). The assistant also answered the Teams cards in the test runs; the
 reports say so.

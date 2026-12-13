@@ -18,6 +18,7 @@ def test_every_diagram_and_link_survives(name):
     source, page = (pages.DOCS / f"{name}.md").read_text(encoding="utf-8"), pages.build(name)
     shown = [html.unescape(d) for d in re.findall(r'<pre class="mermaid">\n(.*?)</pre>', page, re.S)]
     assert shown == pages.diagrams(source) and shown
+    assert "~~~" not in page  # the empty corner for GitHub's buttons would spoil the layout here
     assert "DIAGRAM-HERE" not in page and "{{" not in page
     for target in re.findall(r"\]\(([^)#]+)", source):
         assert (pages.DOCS / target).resolve().exists(), target

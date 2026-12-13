@@ -17,6 +17,7 @@ DOCS = ROOT / "docs"
 PAGES = ("business-flow", "technical-flow")
 REPO = "https://github.com/zhisonghuo/ap-invoice-automation-demo/blob/main/"
 DIAGRAM = re.compile(r"```mermaid\n(.*?)```", re.S)
+GITHUB_ONLY = re.compile(r"%% empty corner.*?class Z space\n", re.S)  # room for GitHub's own zoom buttons
 LEGEND = {"people": "People", "auto": "Automation and Teams", "ai": "AI", "rules": "Rules", "store": "Storage and log",
           "ext": "Xero", "email": "Email", "alert": "Reminder or alert", "done": "End", "decision": "Decision"}
 BUTTONS = "".join(f'<button class="{name}{" wide" if len(text) == 3 and text.isascii() else ""}" title="{title}">{text}</button>' for name, title, text in (
@@ -24,7 +25,7 @@ BUTTONS = "".join(f'<button class="{name}{" wide" if len(text) == 3 and text.isa
 
 
 def diagrams(text: str) -> list[str]:
-    return DIAGRAM.findall(text)
+    return [GITHUB_ONLY.sub("", d) for d in DIAGRAM.findall(text)]
 
 
 def panel(source: str) -> str:

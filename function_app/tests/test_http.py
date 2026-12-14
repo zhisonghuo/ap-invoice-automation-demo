@@ -20,7 +20,7 @@ def test_validate_returns_engine_result():
     assert res.status_code == 200
     assert res.mimetype == "application/json"
     out = json.loads(res.get_body())
-    assert (out["route"], out["approverLevel"], out["rulesVersion"]) == ("post", 0, "1.0.0")
+    assert (out["route"], out["approverLevel"], out["rulesVersion"]) == ("post", 0, "1.1.0")
 
 
 def test_validate_over_limit_goes_to_level_2():
@@ -49,4 +49,4 @@ def test_missing_invoice_400():
 def test_health_is_ok():
     res = app_module.health(func.HttpRequest(method="GET", url="/api/health", body=b""))
     assert res.status_code == 200
-    assert json.loads(res.get_body()) == {"status": "ok", "rulesVersion": "1.0.0"}
+    assert json.loads(res.get_body()) == {"status": "ok", "rulesVersion": "1.1.0"}

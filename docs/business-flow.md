@@ -8,7 +8,7 @@ All suppliers, invoices and people are made up. For flows, systems and security 
 | Feature | What it means for the team |
 |---|---|
 | Reads the invoice | Supplier, number, date, purchase order, lines, GST and total are taken from the PDF. Nobody types them |
-| Checks it against the purchase order | Right supplier, right price, right quantity, order still open |
+| Checks it against the purchase order | Right supplier, every item ordered, right price and quantity, sums correct, order still open |
 | Stops double payments | The same invoice sent twice is rejected, even when the number is typed differently |
 | Only asks when needed | A clean invoice goes straight into Xero. A problem goes to a person, with the reason |
 | Decides in Teams | The card shows invoice and order together. Approve, correct, reject or ask the supplier |
@@ -33,7 +33,7 @@ end
 
 subgraph S2["2 · AUTOMATIC CHECK"]
 direction TB
-  B1["🧮 Compared with the purchase order in Xero<br/>Seen before? Right supplier, price and quantity?<br/>GST correct? Within the limit? Easy to read?"]
+  B1["🧮 Compared with the purchase order in Xero<br/>Seen before? Right supplier, items, price and quantity?<br/>Sums and GST correct? Within the limit? Easy to read?"]
   B2{"Result"}
   B3(["🗑 Duplicate: rejected<br/>the team gets a message"])
   B1 --> B2
@@ -121,11 +121,14 @@ In the demo, one person is both AP approver and AP officer.
 |---|---|---|
 | Price above the order by more than 2% | 173.25 an hour instead of 165.00 | Yes |
 | More than was ordered | | Yes |
+| An item that is not on the order | | Yes |
+| Same total as another invoice, with another number | A monthly fee, or a copy | Yes |
 | Total above 5,000 AUD | 7,800.00, goes to the finance manager | Yes |
 | Order already billed | | Yes |
 | Poor scan | A smudge over the date | Yes, after comparing the values with the PDF |
 | Order number unknown, or somebody else's | PO-9999 does not exist | No: correct it, reject it or ask the supplier |
 | GST is not 10% | 127.50 instead of 85.00 | No: ask the supplier for a corrected invoice, or reject it |
+| The sums do not add up, or an amount is missing | | No: ask the supplier for a corrected invoice, or reject it |
 | No valid ABN | | No: correct it, reject it or ask the supplier |
 
 The limits are settings. The finance team can change them without changing a flow.

@@ -86,7 +86,7 @@ All suppliers, invoices and people are made up. For flows, systems and security 
 </tr>
 <tr>
 <td>Checks it against the purchase order</td>
-<td>Right supplier, right price, right quantity, order still open</td>
+<td>Right supplier, every item ordered, right price and quantity, sums correct, order still open</td>
 </tr>
 <tr>
 <td>Stops double payments</td>
@@ -135,7 +135,7 @@ end
 
 subgraph S2["2 · AUTOMATIC CHECK"]
 direction TB
-  B1["🧮 Compared with the purchase order in Xero&lt;br/&gt;Seen before? Right supplier, price and quantity?&lt;br/&gt;GST correct? Within the limit? Easy to read?"]
+  B1["🧮 Compared with the purchase order in Xero&lt;br/&gt;Seen before? Right supplier, items, price and quantity?&lt;br/&gt;Sums and GST correct? Within the limit? Easy to read?"]
   B2{"Result"}
   B3(["🗑 Duplicate: rejected&lt;br/&gt;the team gets a message"])
   B1 --&gt; B2
@@ -259,6 +259,16 @@ class S1,S2,S3,S4,S5,S6 stage
 <td>Yes</td>
 </tr>
 <tr>
+<td>An item that is not on the order</td>
+<td></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Same total as another invoice, with another number</td>
+<td>A monthly fee, or a copy</td>
+<td>Yes</td>
+</tr>
+<tr>
 <td>Total above 5,000 AUD</td>
 <td>7,800.00, goes to the finance manager</td>
 <td>Yes</td>
@@ -281,6 +291,11 @@ class S1,S2,S3,S4,S5,S6 stage
 <tr>
 <td>GST is not 10%</td>
 <td>127.50 instead of 85.00</td>
+<td>No: ask the supplier for a corrected invoice, or reject it</td>
+</tr>
+<tr>
+<td>The sums do not add up, or an amount is missing</td>
+<td></td>
 <td>No: ask the supplier for a corrected invoice, or reject it</td>
 </tr>
 <tr>

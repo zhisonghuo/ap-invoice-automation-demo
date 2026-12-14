@@ -137,6 +137,28 @@ def test_duplicate_check_only_looks_at_earlier_invoices():
     assert f"zhisong_status ne {common.status('Query sent')}" in f  # a corrected invoice keeps its number
 
 
+def test_of_two_copies_from_the_same_second_only_one_is_the_earlier_one():
+    """createdon has no fractions of a second, so the row ID decides between two equal times."""
+    a = actions_of(validation)
+    assert "createdon" in a["Earlier_invoices"]["inputs"]["parameters"]["$select"].split(",")
+    where = a["Earlier_copies"]["inputs"]["where"]
+    assert "less(item()?['createdon'], " in where and "less(item()?['zhisong_invoiceid'], " in where
+    assert a["Earlier_in_Dataverse"]["inputs"]["from"] == "@body('Earlier_copies')"
+
+
+def test_an_invoice_is_not_a_duplicate_of_its_own_bill():
+    a = actions_of(validation)
+    assert "zhisong_xerobillid" in a["Bills_of_other_invoices"]["inputs"]["where"]
+    assert a["Earlier_in_Xero"]["inputs"]["from"] == "@body('Bills_of_other_invoices')"
+
+
+def test_a_pdf_that_cannot_be_read_is_announced():
+    a = actions_of(intake)
+    tell = a["Tell_the_channel_not_read"]
+    assert tell["runAfter"] == {"Log_reading_failed": ["Succeeded", "Failed"]}
+    assert common.html("items('For_each_PDF')?['name']") in tell["inputs"]["parameters"]["body/messageBody"]
+
+
 def test_unreadable_invoices_do_not_share_a_duplicate_key():
     key = actions_of(validation)["Save_decision"]["inputs"]["parameters"]["item/zhisong_idempotencykey"]
     assert "empty(" in key and "zhisong_invoiceid" in key
@@ -294,8 +316,8 @@ def test_approve_is_not_offered_when_xero_could_not_take_the_bill():
     _, blocked, normal = buttons.split("), createArray(")
     assert '"recheck"' in blocked and '"approve"' not in blocked
     assert '"approve"' in normal and '"recheck"' not in normal
-    for code in ("GST_MISMATCH", "PO_NOT_FOUND", "GST_NO_MISSING"):
-        assert code in json.dumps(actions_of(approval)["Cannot_be_posted"])
+    for what in ("GST_MISMATCH", "PO_NOT_FOUND", "GST_NO_MISSING", "SUMS_MISMATCH", "?['invoiceNumber']", "?['invoiceDate']"):
+        assert what in actions_of(approval)["Cannot_be_posted"]["inputs"]
 
 
 def test_supplier_text_cannot_put_a_link_on_the_card():
@@ -429,7 +451,7 @@ def test_the_agent_knows_every_reason_code():
     import ap_rules.rules as rules, inspect
     codes = set(re.findall(r'reason\("([A-Z_]+)"', inspect.getsource(rules))) - {"DUPLICATE"}  # duplicates are rejected without an email
     text = agent_setup.INSTRUCTIONS.read_text(encoding="utf-8")
-    assert len(codes) == 9 and all(f"- {code}:" in text for code in codes)
+    assert len(codes) == 12 and all(f"- {code}:" in text for code in codes)
 
 
 def test_email_text_is_escaped_and_keeps_its_lines():

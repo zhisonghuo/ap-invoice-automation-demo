@@ -27,6 +27,15 @@
         "api": {
           "name": "shared_commondataserviceforapps"
         }
+      },
+      "shared_teams": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "zhisong_apteams"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
       }
     },
     "definition": {
@@ -67,6 +76,20 @@
           "metadata": {
             "schemaName": "zhisong_DiKey",
             "description": "Value set only in the environment; never exported with a value."
+          }
+        },
+        "Teams team ID (zhisong_TeamId)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_TeamId",
+            "description": ""
+          }
+        },
+        "Teams channel ID (zhisong_ChannelId)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "zhisong_ChannelId",
+            "description": ""
           }
         }
       },
@@ -424,6 +447,30 @@
                           "item/zhisong_outcome": "Failed",
                           "item/zhisong_actor": "@triggerOutputs()?['body/from']",
                           "item/zhisong_comment": "Could not read @{items('For_each_PDF')?['name']}. See the flow run for the reason."
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    },
+                    "Tell_the_channel_not_read": {
+                      "type": "OpenApiConnection",
+                      "runAfter": {
+                        "Log_reading_failed": [
+                          "Succeeded",
+                          "Failed"
+                        ]
+                      },
+                      "inputs": {
+                        "host": {
+                          "connectionName": "shared_teams",
+                          "operationId": "PostMessageToConversation",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                        },
+                        "parameters": {
+                          "poster": "Flow bot",
+                          "location": "Channel",
+                          "body/recipient/groupId": "@parameters('Teams team ID (zhisong_TeamId)')",
+                          "body/recipient/channelId": "@parameters('Teams channel ID (zhisong_ChannelId)')",
+                          "body/messageBody": "<p>A PDF could not be read: <b>@{replace(replace(string(coalesce(items('For_each_PDF')?['name'], '')), '&', '&amp;'), '<', '&lt;')}</b> from @{replace(replace(string(coalesce(triggerOutputs()?['body/from'], '')), '&', '&amp;'), '<', '&lt;')}</p><p>It is not in the process. Open it in the shared mailbox and handle it by hand, or ask the sender for a clear copy.</p>"
                         },
                         "authentication": "@parameters('$authentication')"
                       }

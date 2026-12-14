@@ -26,7 +26,7 @@ DATA = f"{ANSWER}?['data']"
 STAGE = "variables('Stage')"  # 1 = first card, 2 = reminder, 3 = escalation
 LEVEL_2 = f"equals({ROW}?['zhisong_approverlevel'], 2)"
 MAX_LINES = 15  # Teams refuses cards above about 28 KB
-CANNOT_BE_POSTED = ("GST_MISMATCH", "PO_NOT_FOUND", "GST_NO_MISSING")  # the posting flow would park these
+CANNOT_BE_POSTED = ("GST_MISMATCH", "PO_NOT_FOUND", "GST_NO_MISSING", "SUMS_MISMATCH")  # the posting flow would park these
 EDITABLE = ("poNumber", "invoiceNumber", "supplierTaxNumber", "invoiceDate")
 # The rules engine's key fields: once a person compared them with the PDF, they count as read with certainty.
 CONFIRMED = {f: 1 for f in ("supplierTaxNumber", "invoiceNumber", "invoiceDate", "poNumber", "total", "gst")}
@@ -135,7 +135,8 @@ def prepare_steps() -> dict:
         "Reason_lines": {"type": "Select", "runAfter": after("Codes"), "inputs": {"from": "@outputs('Reasons')", "select":
             f"@concat('- **', item()?['code'], '**: ', {plain("item()?['detail']")}, ' (rule: ', {plain("item()?['rule']")}, ')')"}},
         "Cannot_be_posted": {"type": "Compose", "runAfter": after("Reason_lines"), "inputs":
-            f"@or({', '.join(f"contains(string(body('Codes')), '{code}')" for code in CANNOT_BE_POSTED)})"},
+            f"@or({', '.join(f"contains(string(body('Codes')), '{code}')" for code in CANNOT_BE_POSTED)},"
+            f" empty({INV}?['invoiceNumber']), empty({INV}?['invoiceDate']))"},
         # The PO is only shown for comparison: if Xero does not answer, the card still goes out.
         "PO_number_to_look_up": {"type": "Compose", "runAfter": after("Cannot_be_posted"), "inputs": po_number_to_look_up(INV)},
         "Has_PO_number": {"type": "If", "runAfter": after("PO_number_to_look_up"),

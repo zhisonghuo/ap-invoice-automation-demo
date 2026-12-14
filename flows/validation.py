@@ -45,8 +45,12 @@ def build() -> dict:
                     "ContactIDs": f"@{PO}?['Contact']?['ContactID']", "Statuses": "DRAFT,SUBMITTED,AUTHORISED,PAID",
                     "where": "Type==\"ACCPAY\" AND Date>=DateTime(@{formatDateTime(addDays(utcNow(), -365), 'yyyy,MM,dd')})",
                     "page": 1}, after("Get_supplier"))}},
-        "Earlier_in_Xero": {"type": "Select", "runAfter": after("If_the_PO_exists"), "inputs": {
-            "from": "@coalesce(outputs('Get_supplier_bills')?['body']?['Invoices'], json('[]'))", "select": {
+        # When an administrator checks a posted invoice again, its own bill is not a duplicate.
+        "Bills_of_other_invoices": {"type": "Query", "runAfter": after("If_the_PO_exists"), "inputs": {
+            "from": "@coalesce(outputs('Get_supplier_bills')?['body']?['Invoices'], json('[]'))",
+            "where": f"@not(equals(item()?['InvoiceID'], coalesce({ROW}?['zhisong_xerobillid'], '')))"}},
+        "Earlier_in_Xero": {"type": "Select", "runAfter": after("Bills_of_other_invoices"), "inputs": {
+            "from": "@body('Bills_of_other_invoices')", "select": {
                 "supplierTaxNumber": f"@{CONTACT}?['TaxNumber']", "invoiceNumber": item("InvoiceNumber"), "total": item("Total"),
                 "invoiceDate": "@take(coalesce(item()?['DateString'], ''), 10)", "status": "@concat('in Xero, ', item()?['Status'])"}}},
         # The name on a PDF can be misread (a long one wraps); the ABN decides who the supplier is.
@@ -60,13 +64,17 @@ def build() -> dict:
         # Only invoices that arrived before this one: of two copies, the first stays valid.
         "Earlier_invoices": connector(DATAVERSE, "ListRecords", {
             "entityName": "zhisong_invoices",
-            "$select": "zhisong_suppliertaxnumber,zhisong_invoicenumber,zhisong_total,zhisong_invoicedate,zhisong_status",
+            "$select": "zhisong_suppliertaxnumber,zhisong_invoicenumber,zhisong_total,zhisong_invoicedate,zhisong_status,zhisong_invoiceid,createdon",
             "$filter": f"zhisong_suppliertaxnumber eq '@{{replace(coalesce({ROW}?['zhisong_suppliertaxnumber'], ''), '''', '''''')}}'"
                        f" and zhisong_status ne {status('Rejected')} and zhisong_status ne {status('Query sent')}"
                        f" and createdon le @{{{ROW}?['createdon']}} and zhisong_invoiceid ne @{{{ROW_ID}}}",
             "$orderby": "createdon desc"}, after("Item_prices")),
-        "Earlier_in_Dataverse": {"type": "Select", "runAfter": after("Earlier_invoices"), "inputs": {
-            "from": "@outputs('Earlier_invoices')?['body/value']", "select": {
+        # createdon has no fractions of a second: of two copies from the same second, the lower row ID counts as the first.
+        "Earlier_copies": {"type": "Query", "runAfter": after("Earlier_invoices"), "inputs": {
+            "from": "@outputs('Earlier_invoices')?['body/value']",
+            "where": f"@or(less(item()?['createdon'], {ROW}?['createdon']), less(item()?['zhisong_invoiceid'], {ROW_ID}))"}},
+        "Earlier_in_Dataverse": {"type": "Select", "runAfter": after("Earlier_copies"), "inputs": {
+            "from": "@body('Earlier_copies')", "select": {
                 "supplierTaxNumber": item("zhisong_suppliertaxnumber"), "invoiceNumber": item("zhisong_invoicenumber"),
                 "total": item("zhisong_total"), "invoiceDate": item("zhisong_invoicedate"), "status": item(STATUS_LABEL)}}},
         "Ask_the_rules_engine": {"type": "Http", "runAfter": after("Earlier_in_Dataverse"), "inputs": {

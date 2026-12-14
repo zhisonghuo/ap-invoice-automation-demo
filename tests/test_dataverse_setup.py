@@ -83,3 +83,39 @@ def test_row_identity_is_the_intake_key_not_the_duplicate_key():
     cols = {c.logical_name: c for c in ds.INVOICE_COLUMNS}
     assert "zhisong_idempotencykey" in cols
     assert cols["zhisong_intakekey"].max_length <= 450  # longest text SQL can index
+
+
+class EmptyEnvironment:
+    """An environment in which nothing of the demo exists yet."""
+
+    def __init__(self):
+        self.calls = []
+
+    def get_all(self, path):
+        if path.startswith("publishers") and any(p == "publishers" for _, p, _ in self.calls):
+            return [{"publisherid": "new-id"}]
+        if path.startswith("environmentvariabledefinitions"):
+            return [{"environmentvariabledefinitionid": "def-id"}]
+        return []
+
+    def call(self, method, path, body=None, solution=False):
+        self.calls.append((method, path, body))
+
+
+def test_the_publisher_is_created_when_it_is_missing():
+    dv = EmptyEnvironment()
+    ds.ensure_solution(dv)
+    (_, first, publisher), (_, second, solution) = dv.calls
+    assert (first, second) == ("publishers", "solutions")
+    assert (publisher["uniquename"], publisher["customizationprefix"], publisher["customizationoptionvalueprefix"]) == (
+        ds.PUBLISHER, ds.PREFIX, ds.OPTION_PREFIX)
+    assert solution["publisherid@odata.bind"] == "/publishers(new-id)"
+
+
+def test_demo_mode_is_only_turned_on_when_asked_for():
+    def values(**options):
+        dv = EmptyEnvironment()
+        ds.ensure_env_vars(dv, {}, **options)
+        return {b["schemaname"]: b["value"] for _, p, b in dv.calls if p == "environmentvariablevalues"}
+    assert values() == {}
+    assert values(demo_mode=True) == {"zhisong_DemoMode_value": "yes"}

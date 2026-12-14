@@ -6,7 +6,7 @@ import hashlib
 from .models import abn_digits, normalize_invoice_number
 from .rules import ALL_RULES, Context
 
-RULES_VERSION = "1.0.0"
+RULES_VERSION = "1.1.0"
 
 
 def idempotency_key(supplier_tax_number, invoice_number) -> str:

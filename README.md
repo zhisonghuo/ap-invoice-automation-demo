@@ -22,8 +22,8 @@ does not fit, it asks the right person in Microsoft Teams and shows what is wron
 | Feature | What it does for you |
 |---|---|
 | **Reads invoices automatically** | Supplier, invoice number, date, purchase order, lines, GST and total are taken from the PDF. Nobody types them |
-| **Checks every invoice against the order** | Is it the right supplier, the agreed price, the quantity ordered? Is the GST correct? Is the order still open? |
-| **Stops duplicates** | An invoice that was sent twice is rejected, even when the number is written differently |
+| **Checks every invoice against the order** | Is every item on the order, at the agreed price and in the quantity ordered? Is it the right supplier? Do the sums and the GST fit? Is the order still open? |
+| **Stops duplicates** | An invoice that was sent twice is rejected, even when the number is written differently. Same total but another number: a person is asked |
 | **Sends clean invoices straight through** | If everything fits, the bill is created in Xero with the PDF attached. Nobody has to touch it |
 | **Asks for approval in Teams** | The approver sees the invoice, the order and the problem on one card, and can approve, correct, reject or ask the supplier |
 | **Respects your limits** | Invoices above 5,000 AUD go to the finance manager. You choose the limit |
@@ -102,11 +102,14 @@ Flows, systems, error handling and security: **[Technical flow](docs/technical-f
 
 | Reason code | Meaning | Default |
 |---|---|---|
-| `DUPLICATE` | Same supplier and invoice number, or same supplier and total within 30 days, in the log or already in Xero. Rejected without asking | 30 days |
-| `LOW_CONFIDENCE` | A key field was hard to read | below 0.80 |
+| `DUPLICATE` | Same supplier and invoice number, in the log or already in Xero. Rejected without asking | |
+| `SAME_TOTAL` | Same supplier and total, another number. Can be a copy or the next monthly fee, so a person is asked | within 30 days |
+| `LOW_CONFIDENCE` | A key field was hard to read, or is empty | below 0.80 |
 | `PO_NOT_FOUND` / `PO_CLOSED` | The purchase order is unknown, belongs to another supplier, or is already billed | |
+| `LINE_NOT_ON_PO` | An invoice line is not on the purchase order, or has no quantity or price | |
 | `PRICE_VARIANCE` | Unit price above the purchase order | more than 2% |
-| `QTY_OVER` / `PO_EXCEEDED` | More than was ordered | |
+| `QTY_OVER` / `PO_EXCEEDED` | More than was ordered. Lines with the same item are added up | |
+| `SUMS_MISMATCH` | Lines, subtotal, GST and total do not fit together, or one is missing | 0.02 rounding |
 | `GST_MISMATCH` / `GST_NO_MISSING` | GST is not 10%, or there is no valid ABN | 0.05 rounding |
 | `OVER_LIMIT` | Goes to the finance manager instead of the AP approver | above 5,000 AUD |
 
@@ -129,22 +132,26 @@ No answer: a reminder after 24 hours, the finance manager after 48. All limits a
 
 ### Tests
 
-- **261 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
+- **302 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
 - **End-to-end run** with real emails, Teams cards and Xero bills: [report](docs/test-run-2026-12-13.md). Clean invoices took about a minute from email to bill.
 - **AI emails**, eight cases: 8 of 8 have the right meaning, 8 of 8 follow the fixed rules, 7 of 8 pass the quality grader. The eighth lost its point for
-  keeping an internal approval limit out of the email, which is what it is told to do ([details](proof/agent-evaluation-2026-12-13.txt)).
+  keeping an internal approval limit out of the email, which is what it is told to do ([details](proof/agent-evaluation-2026-12-13.txt)). This was before three problems were added
+  (`LINE_NOT_ON_PO`, `SAME_TOTAL`, `SUMS_MISMATCH`); for those, two live emails were read by hand.
 
 **Not tested yet:** a corrected invoice with the same number coming in after a query, discarding a drafted email, the AI agent or Teams being unavailable, a supplier without an email address in Xero, Xero's rate limit,
 and importing the solution into a second environment.
 
 ### Run it yourself
 
-You need a Power Platform environment with Copilot Studio, an Azure subscription and a free Xero developer app.
+**Only the rules and the tests:** Python 3.12 or later, no accounts needed.
 
-1. `pip install -r requirements-dev.txt`, then copy `.env.example` to `%LOCALAPPDATA%\ap-invoice-demo\.env` and fill it in.
-2. Run the scripts in `setup` and `infra`. Each one explains itself in its first lines. For Xero see [connector/README.md](connector/README.md).
-3. `python tools/seed_xero.py` creates the suppliers and purchase orders, and `python flows/deploy.py` the flows.
-4. `python tools/run_test_set.py` sends the eight invoices and compares the results ([more](tools/README.md)).
+```
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+**The whole demo:** you need a Microsoft 365 test tenant, a Power Platform environment with Copilot Studio, an Azure subscription and a free Xero developer app.
+The [setup guide](docs/setup.md) has every step in order, and what to decide before real use.
 
 ### How it was built
 

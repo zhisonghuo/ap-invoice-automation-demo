@@ -25,6 +25,7 @@ python tools/run_test_set.py
 - The reset touches only test invoices, their files and the six demo purchase orders. Files go to the recycle bin.
 - Xero answers a repeated idempotency key with the old bill, even a voided one. The documentation says for 6 minutes; here it still
   happened after more than 8. The reset therefore waits until 20 minutes after the last posting.
+- The results are read 30 seconds after the last invoice: the flows save the status first and move the PDF after that.
 - T4 to T8 need a person (or two) in Teams. Nothing is posted until somebody answers.
 
 ## Xero app and scopes

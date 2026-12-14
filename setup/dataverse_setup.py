@@ -8,6 +8,7 @@ Settings come from the private .env file (never committed):
 
 Usage:
   python setup/dataverse_setup.py            # create what is missing, set current values
+  python setup/dataverse_setup.py --demo-mode   # also read the reminder and escalation hours as minutes
   python setup/dataverse_setup.py --verify   # list what exists
 """
 from __future__ import annotations
@@ -26,7 +27,7 @@ from pathlib import Path
 
 SOLUTION = "APInvoiceAutomation"
 SOLUTION_LABEL = "AP Invoice Automation"
-PUBLISHER = "Zhisong"  # unique name of the existing publisher "Zhisong Huo (Upwork Freelancer)"
+PUBLISHER = "Zhisong"  # unique name; created when the environment does not have it
 PREFIX = "zhisong"
 OPTION_PREFIX = 99999  # the publisher's option value prefix
 LANG = 1033
@@ -141,8 +142,6 @@ ENV_VARS = [
 ]
 
 ENV_VAR_TYPES = {"text": 100000000, "number": 100000001, "yesno": 100000002}
-# Current values for this dev environment (not shipped in the solution).
-CURRENT_OVERRIDES = {"DemoMode": "yes"}
 
 
 # ---------- payload builders ----------
@@ -262,7 +261,10 @@ def ensure_solution(dv: Dataverse) -> None:
         return
     pubs = dv.get_all(f"publishers?$select=publisherid&$filter=uniquename eq '{PUBLISHER}'".replace(" ", "%20"))
     if not pubs:
-        raise RuntimeError(f"publisher {PUBLISHER} not found")
+        dv.call("POST", "publishers", {"uniquename": PUBLISHER, "friendlyname": "AP Invoice Demo",
+                                       "customizationprefix": PREFIX, "customizationoptionvalueprefix": OPTION_PREFIX})
+        pubs = dv.get_all(f"publishers?$select=publisherid&$filter=uniquename eq '{PUBLISHER}'".replace(" ", "%20"))
+        print(f"created: publisher {PUBLISHER}")
     dv.call("POST", "solutions", {
         "uniquename": SOLUTION, "friendlyname": SOLUTION_LABEL, "version": "1.0.0.0",
         "description": "Portfolio demo: AP invoice automation on synthetic data.",
@@ -342,7 +344,7 @@ def ensure_alternate_key(dv: Dataverse) -> None:
     print(f"created: alternate key {name} (index builds in the background)")
 
 
-def ensure_env_vars(dv: Dataverse, env: dict[str, str]) -> None:
+def ensure_env_vars(dv: Dataverse, env: dict[str, str], demo_mode: bool = False) -> None:
     for v in ENV_VARS:
         found = dv.get_all("environmentvariabledefinitions?$select=environmentvariabledefinitionid"
                            f"&$filter=schemaname eq '{v.schema_name}'".replace(" ", "%20"))
@@ -360,7 +362,7 @@ def ensure_env_vars(dv: Dataverse, env: dict[str, str]) -> None:
                 "environmentvariabledefinitionid"]
             print(f"created: env var {v.schema_name}")
 
-        current = CURRENT_OVERRIDES.get(v.name) or (env.get(v.env_key) if v.env_key else None)
+        current = "yes" if demo_mode and v.name == "DemoMode" else (env.get(v.env_key) if v.env_key else None)
         if not current:
             continue
         values = dv.get_all("environmentvariablevalues?$select=environmentvariablevalueid,value"
@@ -402,6 +404,7 @@ def verify(dv: Dataverse) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--demo-mode", action="store_true", help="read the reminder and escalation hours as minutes")
     parser.add_argument("--env-file", default=str(DEFAULT_ENV_FILE))
     args = parser.parse_args(argv)
     env = read_env(Path(args.env_file))
@@ -421,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     ensure_choices(dv, "zhisong_invoicedecisionlog", DECISION_LOG_COLUMNS)
     ensure_lookup(dv)
     ensure_alternate_key(dv)
-    ensure_env_vars(dv, env)
+    ensure_env_vars(dv, env, args.demo_mode)
     dv.call("POST", "PublishAllXml", {})
     print("published customizations")
     return 0

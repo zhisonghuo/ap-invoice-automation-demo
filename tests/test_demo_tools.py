@@ -137,3 +137,29 @@ def test_arrival_time_comes_from_the_stored_file_name():
     row = {"zhisong_pdfurl": "https://x/Invoices/Posted/235958-T1.pdf", "createdon": "2026-12-14T00:00:40Z"}
     assert run.arrived(row) == datetime(2026, 12, 13, 23, 59, 58, tzinfo=timezone.utc)  # just before midnight
     assert run.arrived(row | {"createdon": "2026-12-13T23:59:59Z"}) == datetime(2026, 12, 13, 23, 59, 58, tzinfo=timezone.utc)
+
+
+def test_the_result_is_read_after_the_last_step_not_when_the_status_changes(monkeypatch, capsys):
+    """The flow saves the status first and moves the PDF after that: a case seen in between is not a failure."""
+    from setup import dataverse_setup as ds
+    status = ds.OPTION_PREFIX * 10_000 + ds.INVOICE_STATUS.index("Rejected")
+    folders = iter([None, None, "Inbox/2026-12-13", "Rejected"])  # still in the system? / after sending / status saved / PDF moved
+
+    class FakeDemo:
+        env = {"FINANCE_MANAGER_UPN": "boss@example.com"}
+        status = staticmethod(demo_env.Demo.status)
+        send_invoice = staticmethod(lambda case, pdf: None)
+        bills = staticmethod(lambda numbers: [])
+
+        def rows(self):
+            folder = next(folders)
+            return [] if folder is None else [{"zhisong_invoiceid": "1", "zhisong_status": status, "createdon": "2026-12-13T01:01:00Z",
+                                               "zhisong_pdfurl": f"https://example.com/Invoices/{folder}/010000-T3.pdf"}]
+
+        def logs(self, _):
+            return [log("Validated", 20, "Validated - auto_reject", "DUPLICATE, PO_CLOSED")]
+
+    monkeypatch.setattr(run.demo_env, "Demo", FakeDemo)
+    monkeypatch.setattr(run, "look_up_bill", lambda demo, case: {"bills": [], "attachment": False, "po": "BILLED"})
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    assert run.main(["--cases", "T3"]) == 0, capsys.readouterr().out

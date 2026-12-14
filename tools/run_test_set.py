@@ -29,6 +29,7 @@ TODO = {
     "T7": "Finance manager: Approve",
     "T8": "AP approver: compare with the PDF, correct the invoice date to 2026-12-08, then Approve",
 }
+SETTLE = 30  # seconds: a flow saves the status first, then moves the PDF and saves its new link
 FINANCE_MANAGER, AP_APPROVER = "finance manager", "AP approver"
 FOLDER = {"Posted": "Posted", "Rejected": "Rejected", "Query sent": "Inbox"}
 
@@ -134,7 +135,7 @@ def main(argv: list[str]) -> int:
 
     sent: set[str] = set()
     told: dict[str, str] = {}
-    done: dict[str, tuple[dict, list[dict]]] = {}
+    done: set[str] = set()
 
     def say(case: str, text: str) -> None:
         if told.get(case) != text:
@@ -158,24 +159,26 @@ def main(argv: list[str]) -> int:
         rows = by_case()
         for case in cases:
             name, row = case["case"], rows.get(case["case"])
-            if name not in sent and done.get("T1"):
+            if name not in sent and "T1" in done:
                 send(case)
             if name in done or not row:
                 continue
             logs, status = demo.logs(row["zhisong_invoiceid"]), demo.status(row)
             if finished(case, status, logs):
-                done[name] = (row, logs)
+                done.add(name)
                 say(name, f"finished: {status}")
             elif logs and logs[-1]["step"] in ("Approval requested", "Reminder", "Escalated", "Query drafted"):
                 say(name, f"{status}. Waiting for a person -> {TODO.get(name, 'not expected')}" + (" (now: Send)" if logs[-1]["step"] == "Query drafted" else ""))
             else:
                 say(name, status)
 
+    if not args.check:
+        time.sleep(SETTLE)
+        rows = by_case()
     results = []
     for case in cases:
-        row, logs = done.get(case["case"], (rows.get(case["case"]) or {}, []))
-        if row and not logs:
-            logs = demo.logs(row["zhisong_invoiceid"])
+        row = rows.get(case["case"]) or {}
+        logs = demo.logs(row["zhisong_invoiceid"]) if row else []
         path = (row.get("zhisong_pdfurl") or "").split("/Invoices/")[-1]
         got = {"status": demo.status(row) if row else "never arrived", "folder": path.split("/")[0] or "none",
                **summarise(logs, demo.env["FINANCE_MANAGER_UPN"]), **look_up_bill(demo, case)}

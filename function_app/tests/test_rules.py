@@ -52,7 +52,7 @@ def test_clean_invoice_posts():
     res = engine.validate(base_request())
     assert res["result"] == "pass"
     assert (res["route"], res["approverLevel"], res["reasons"]) == ("post", 0, [])
-    assert res["rulesVersion"] == "1.0.0"
+    assert res["rulesVersion"] == "1.1.0"
 
 
 # ---------- LOW_CONFIDENCE ----------
@@ -85,10 +85,23 @@ def test_duplicate_fires_on_same_abn_and_number():
     assert (res["route"], res["approverLevel"]) == ("auto_reject", 0)
 
 
-def test_duplicate_fires_on_same_abn_and_total_within_window():
+def prior(**changes) -> dict:
+    return {"supplierTaxNumber": ABN, "invoiceNumber": "INV-0999", "total": 727.10, "invoiceDate": "2026-11-20", "status": "Posted"} | changes
+
+
+def test_same_total_with_another_number_goes_to_a_person():
+    """A fixed monthly fee looks like this, so it is never rejected without asking."""
     req = base_request()
-    req["priorInvoices"] = [{"supplierTaxNumber": ABN, "invoiceNumber": "INV-0999", "total": 727.10,
-                             "invoiceDate": "2026-11-20", "status": "Posted"}]
+    req["priorInvoices"] = [prior()]
+    res = engine.validate(req)
+    assert codes(req) == ["SAME_TOTAL"]
+    assert (res["route"], res["approverLevel"]) == ("approval", 1)
+    assert "INV-0999" in res["reasons"][0]["detail"]
+
+
+def test_same_number_wins_over_same_total():
+    req = base_request()
+    req["priorInvoices"] = [prior(), prior(invoiceNumber="inv 1001", total=1)]
     assert codes(req) == ["DUPLICATE"]
 
 
@@ -168,7 +181,7 @@ def test_price_variance_uses_item_price_when_line_not_on_po():
     req["itemPrices"]["SANITISER"] = 12.75
     req["po"]["subtotal"] = "700.00"
     req["invoice"].update(subtotal=676.00, gst=67.60, total=743.60)
-    assert codes(req) == ["PRICE_VARIANCE"]
+    assert codes(req) == ["LINE_NOT_ON_PO", "PRICE_VARIANCE"]
 
 
 def test_description_only_line_matches_po_line_by_description():
@@ -196,7 +209,133 @@ def test_partial_quantity_passes():
     assert codes(req) == []
 
 
+def test_a_price_is_compared_before_rounding():
+    req = base_request()
+    req["invoice"]["lines"][0].update(quantity=1000, unitPrice=0.0149, amount=14.90)
+    req["po"]["lines"][0].update(quantity=1000, unitPrice="0.0101")
+    req["invoice"].update(subtotal=250.90, gst=25.09, total=275.99)
+    assert codes(req) == ["PRICE_VARIANCE"]
+
+
+def test_a_free_item_that_is_charged_is_a_price_variance():
+    req = base_request()
+    req["po"]["lines"][0]["unitPrice"] = "0.00"
+    assert codes(req) == ["PRICE_VARIANCE"]
+
+
+def test_quantities_of_the_same_item_are_added_up():
+    req = base_request()
+    paper = req["invoice"]["lines"][0]
+    req["invoice"]["lines"] = [paper | {"quantity": 5, "amount": 212.50}, dict(paper)]
+    req["invoice"].update(subtotal=637.50, gst=63.75, total=701.25)
+    res = engine.validate(req)
+    assert codes(req) == ["QTY_OVER"]
+    assert "15 vs 10" in res["reasons"][0]["detail"]
+
+
+def test_an_item_on_two_order_lines_can_be_invoiced_in_full():
+    req = base_request()
+    paper = req["po"]["lines"][0]
+    req["po"]["lines"] = [paper | {"quantity": 4}, paper | {"quantity": 6}, req["po"]["lines"][1]]
+    assert codes(req) == []
+
+
+# ---------- LINE_NOT_ON_PO ----------
+def test_an_item_that_was_never_ordered_goes_to_a_person():
+    req = base_request()
+    req["invoice"]["lines"][1].update(itemCode="CHAIR", description="Office chair")
+    res = engine.validate(req)
+    assert codes(req) == ["LINE_NOT_ON_PO"]
+    assert res["route"] == "approval" and "CHAIR" in res["reasons"][0]["detail"]
+
+
+def test_a_line_without_a_code_and_another_description_goes_to_a_person():
+    req = base_request()
+    req["invoice"]["lines"][1].update(itemCode="", description="Toner, dark")
+    assert codes(req) == ["LINE_NOT_ON_PO"]
+
+
+@pytest.mark.parametrize("change", [{"itemCode": "toner-blk "}, {"itemCode": "", "description": " TONER "}])
+def test_case_and_spaces_do_not_matter_when_matching_lines(change):
+    req = base_request()
+    req["invoice"]["lines"][1].update(change)
+    assert codes(req) == []
+
+
+@pytest.mark.parametrize("field", ["quantity", "unitPrice"])
+def test_a_line_without_quantity_or_price_cannot_be_compared(field):
+    req = base_request()
+    req["invoice"]["lines"][1][field] = None
+    assert codes(req) == ["LINE_NOT_ON_PO"]
+
+
+def test_lines_are_not_compared_with_an_order_of_somebody_else():
+    req = base_request()
+    req["po"]["contactTaxNumber"] = OTHER_ABN
+    req["po"]["lines"] = []
+    assert codes(req) == ["PO_NOT_FOUND"]
+
+
+# ---------- SUMS_MISMATCH ----------
+def test_no_lines_goes_to_a_person():
+    req = base_request()
+    req["invoice"]["lines"] = []
+    assert codes(req) == ["SUMS_MISMATCH"]
+
+
+def test_lines_that_do_not_add_up_go_to_a_person():
+    req = base_request()
+    req["invoice"].update(subtotal=660.00, gst=66.00, total=726.00)
+    assert codes(req) == ["SUMS_MISMATCH"]
+
+
+def test_a_total_that_is_not_subtotal_plus_gst_goes_to_a_person():
+    req = base_request()
+    req["invoice"]["total"] = 737.10
+    assert codes(req) == ["SUMS_MISMATCH"]
+
+
+def test_a_line_amount_that_is_not_quantity_times_price_goes_to_a_person():
+    req = base_request()
+    req["invoice"]["lines"][0]["quantity"] = 9
+    assert codes(req) == ["SUMS_MISMATCH"]
+
+
+def test_two_cents_of_rounding_are_accepted():
+    req = base_request()
+    req["invoice"]["total"] = 727.12
+    assert codes(req) == []
+
+
+# ---------- values missing although the confidence is good ----------
+@pytest.mark.parametrize("field", ["invoiceNumber", "invoiceDate"])
+def test_an_empty_field_is_not_trusted_whatever_the_confidence(field):
+    req = base_request()
+    req["invoice"][field] = None
+    res = engine.validate(req)
+    assert codes(req) == ["LOW_CONFIDENCE"]
+    assert f"{field} missing" in res["reasons"][0]["detail"]
+
+
+@pytest.mark.parametrize("field", ["subtotal", "gst", "total"])
+def test_an_amount_that_was_not_read_goes_to_a_person(field):
+    req = base_request()
+    req["invoice"][field] = None
+    res = engine.validate(req)
+    assert res["route"] == "approval" and "SUMS_MISMATCH" in codes(req)
+    assert f"{field} missing" in " ".join(r["detail"] for r in res["reasons"])
+
+
 # ---------- GST_MISMATCH / GST_NO_MISSING ----------
+def test_gst_is_compared_like_the_posting_flow_does():
+    """25.00 against 25.054: the flow that writes to Xero would stop, so a person is asked first."""
+    req = base_request()
+    req["invoice"]["lines"] = [req["invoice"]["lines"][0] | {"quantity": 1, "unitPrice": 250.54, "amount": 250.54}]
+    req["po"]["lines"][0]["unitPrice"] = "250.54"
+    req["invoice"].update(subtotal=250.54, gst=25.00, total=275.54)
+    assert codes(req) == ["GST_MISMATCH"]
+
+
 def test_gst_mismatch_fires_at_15_percent():
     req = base_request()
     req["invoice"].update(gst=99.15, total=760.15)
@@ -297,3 +436,8 @@ def test_validate_does_not_mutate_request():
 def test_money_parses_to_cents_half_up(raw, cents):
     from decimal import Decimal
     assert models.money(raw) == (Decimal(cents) if cents else None)
+
+
+@pytest.mark.parametrize("bad", ["NaN", "Infinity", "n/a", ""])
+def test_a_value_that_is_not_a_number_is_missing(bad):
+    assert models.number(bad) is None and models.money(bad) is None

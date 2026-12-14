@@ -1,1 +1,21 @@
-{"$kind": "BotConfiguration", "settings": {"GenerativeActionsEnabled": true}, "isAgentConnectable": true, "gPTSettings": {"$kind": "GPTSettings", "defaultSchemaName": "zhisong_SupplierQueryAssistant.gpt.default"}, "aISettings": {"$kind": "AISettings", "useModelKnowledge": true, "isFileAnalysisEnabled": false, "isSemanticSearchEnabled": false, "optInUseLatestModels": false}, "recognizer": {"$kind": "GenerativeAIRecognizer"}}
+{
+  "$kind": "BotConfiguration",
+  "settings": {
+    "GenerativeActionsEnabled": true
+  },
+  "isAgentConnectable": true,
+  "gPTSettings": {
+    "$kind": "GPTSettings",
+    "defaultSchemaName": "zhisong_SupplierQueryAssistant.gpt.default"
+  },
+  "aISettings": {
+    "$kind": "AISettings",
+    "useModelKnowledge": true,
+    "isFileAnalysisEnabled": false,
+    "isSemanticSearchEnabled": false,
+    "optInUseLatestModels": false
+  },
+  "recognizer": {
+    "$kind": "GenerativeAIRecognizer"
+  }
+}

@@ -30,14 +30,17 @@ Clean invoices up to 5,000 AUD need nobody.
 | Code on the card | Meaning | Usual answer |
 |---|---|---|
 | `PRICE_VARIANCE` | Unit price more than 2% above the order | Approve if agreed, otherwise query |
+| `LINE_NOT_ON_PO` | An item was not ordered, or its quantity or price could not be read | Approve if agreed, otherwise query |
 | `QTY_OVER`, `PO_EXCEEDED` | More units, or a higher amount, than ordered | Approve if agreed, otherwise query |
 | `OVER_LIMIT` | Above 5,000 AUD | Finance manager decides |
 | `PO_CLOSED` | The order is already billed | Check for a second bill first |
 | `PO_NOT_FOUND` | The order does not exist, or belongs to another supplier | Correct the number, or reject |
+| `SUMS_MISMATCH` | Lines, subtotal, GST and total do not add up, or one is missing | Query. It cannot be approved |
 | `GST_MISMATCH` | GST is not 10% of the subtotal | Query. It cannot be approved |
 | `GST_NO_MISSING` | No ABN on the invoice, or not a valid one | Correct a misread ABN, otherwise query |
 | `LOW_CONFIDENCE` | Hard to read, for example a poor scan | Compare every value with the PDF, then approve or correct |
-| `DUPLICATE` | Received before, or already in Xero | Nothing to do: rejected automatically, with a message in the channel |
+| `SAME_TOTAL` | Same supplier and total within 30 days, but another number | Compare the two. A monthly fee: approve. A copy: reject |
+| `DUPLICATE` | Same supplier and number: received before, or already in Xero | Nothing to do: rejected automatically, with a message in the channel |
 
 ## Reminders
 
@@ -51,13 +54,17 @@ Clean invoices up to 5,000 AUD need nobody.
 
 | Message | Do this |
 |---|---|
-| **Duplicate invoice rejected** | Nothing. If it was not a duplicate, tell the administrator |
+| **Duplicate invoice rejected** | Nothing. If the supplier used an old number again by mistake, ask for the invoice with a new number |
 | **No email was sent to the supplier** | After a query, the approver gets a new card by itself. After a rejection, write to the supplier yourself if needed |
 | **Not posted to Xero** | Read the reason, fix the cause, ask the administrator to run it again |
+| **A PDF could not be read** | It is not in the process. Open it in the shared mailbox and handle it by hand, or ask for a clear copy |
 | **Invoice check failed** | Tell the administrator. The invoice was neither approved nor posted |
 | **No decision yet** | Decide who handles the invoice, and tell the administrator |
 
-Once a week, the administrator should also look in the decision log for PDFs that could not be read. There is no message for those yet.
+## For the administrator
+
+- **Not posted to Xero:** fix the cause, then run the flow "AP - Post to Xero" again with the ID of the invoice row. It does only the steps that are missing.
+- **Invoice check failed:** run "AP - Validate invoice" again in the same way. The invoice still has the status Received.
 
 ## Limits that can be changed
 

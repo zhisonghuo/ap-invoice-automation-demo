@@ -278,7 +278,7 @@
                     ]
                   },
                   "type": "Compose",
-                  "inputs": "@or(contains(string(body('Codes')), 'GST_MISMATCH'), contains(string(body('Codes')), 'PO_NOT_FOUND'), contains(string(body('Codes')), 'GST_NO_MISSING'))"
+                  "inputs": "@or(contains(string(body('Codes')), 'GST_MISMATCH'), contains(string(body('Codes')), 'PO_NOT_FOUND'), contains(string(body('Codes')), 'GST_NO_MISSING'), contains(string(body('Codes')), 'SUMS_MISMATCH'), empty(outputs('Invoice_data')?['invoiceNumber']), empty(outputs('Invoice_data')?['invoiceDate']))"
                 },
                 "PO_number_to_look_up": {
                   "runAfter": {

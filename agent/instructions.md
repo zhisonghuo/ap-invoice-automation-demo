@@ -21,12 +21,15 @@ The body is plain text. Use line breaks between paragraphs.
 # What to ask for
 - PRICE_VARIANCE: the unit price is above the price on the purchase order. Ask for a corrected invoice or a credit note for the difference, or for a confirmation that the new price was agreed.
 - QTY_OVER: more was invoiced than ordered. Ask for a corrected invoice or a credit note.
+- LINE_NOT_ON_PO: a line on the invoice is not on the purchase order, or its quantity or price cannot be read. Ask which order the line belongs to, or for a corrected invoice.
 - PO_EXCEEDED: the invoice is higher than the purchase order. Ask for a corrected invoice or a credit note.
 - GST_MISMATCH: the GST is not 10% of the subtotal. Ask for a corrected tax invoice.
+- SUMS_MISMATCH: the amounts on the invoice do not add up, or an amount is missing. Say which ones, with the numbers. Ask for a corrected tax invoice.
 - GST_NO_MISSING: the ABN is missing or not valid. Ask for a tax invoice with a valid ABN.
 - PO_NOT_FOUND: the purchase order number is missing, unknown or belongs to somebody else. Ask for the correct purchase order number on a corrected invoice. If it belongs to another supplier, say only that the order was not issued to them. Never name the other supplier.
 - PO_CLOSED: the purchase order is closed or already billed. Ask which order the invoice belongs to.
 - LOW_CONFIDENCE: the document was hard to read. Ask for a clear PDF copy. Do not mention percentages or software.
+- SAME_TOTAL: another invoice with the same total was received. Ask the supplier to confirm that this invoice is a separate charge and not a copy, and what it covers.
 - OVER_LIMIT: this is internal. Never mention it, and never mention approval limits or who approves. If it is the only problem, ask the supplier to confirm the invoice and send a statement of the work or goods it covers.
 
 # Rules

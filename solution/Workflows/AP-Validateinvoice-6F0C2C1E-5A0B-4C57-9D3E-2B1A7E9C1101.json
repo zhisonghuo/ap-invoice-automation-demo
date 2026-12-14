@@ -348,15 +348,27 @@
                   },
                   "type": "If"
                 },
-                "Earlier_in_Xero": {
+                "Bills_of_other_invoices": {
                   "runAfter": {
                     "If_the_PO_exists": [
                       "Succeeded"
                     ]
                   },
-                  "type": "Select",
+                  "type": "Query",
                   "inputs": {
                     "from": "@coalesce(outputs('Get_supplier_bills')?['body']?['Invoices'], json('[]'))",
+                    "where": "@not(equals(item()?['InvoiceID'], coalesce(outputs('Invoice_row')?['body']?['zhisong_xerobillid'], '')))"
+                  }
+                },
+                "Earlier_in_Xero": {
+                  "runAfter": {
+                    "Bills_of_other_invoices": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Bills_of_other_invoices')",
                     "select": {
                       "supplierTaxNumber": "@outputs('Get_supplier')?['body']?['Contacts']?[0]?['TaxNumber']",
                       "invoiceNumber": "@item()?['InvoiceNumber']",
@@ -451,22 +463,34 @@
                     },
                     "parameters": {
                       "entityName": "zhisong_invoices",
-                      "$select": "zhisong_suppliertaxnumber,zhisong_invoicenumber,zhisong_total,zhisong_invoicedate,zhisong_status",
+                      "$select": "zhisong_suppliertaxnumber,zhisong_invoicenumber,zhisong_total,zhisong_invoicedate,zhisong_status,zhisong_invoiceid,createdon",
                       "$filter": "zhisong_suppliertaxnumber eq '@{replace(coalesce(outputs('Invoice_row')?['body']?['zhisong_suppliertaxnumber'], ''), '''', '''''')}' and zhisong_status ne 999990004 and zhisong_status ne 999990007 and createdon le @{outputs('Invoice_row')?['body']?['createdon']} and zhisong_invoiceid ne @{outputs('Invoice_row')?['body']?['zhisong_invoiceid']}",
                       "$orderby": "createdon desc"
                     },
                     "authentication": "@parameters('$authentication')"
                   }
                 },
-                "Earlier_in_Dataverse": {
+                "Earlier_copies": {
                   "runAfter": {
                     "Earlier_invoices": [
                       "Succeeded"
                     ]
                   },
-                  "type": "Select",
+                  "type": "Query",
                   "inputs": {
                     "from": "@outputs('Earlier_invoices')?['body/value']",
+                    "where": "@or(less(item()?['createdon'], outputs('Invoice_row')?['body']?['createdon']), less(item()?['zhisong_invoiceid'], outputs('Invoice_row')?['body']?['zhisong_invoiceid']))"
+                  }
+                },
+                "Earlier_in_Dataverse": {
+                  "runAfter": {
+                    "Earlier_copies": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@body('Earlier_copies')",
                     "select": {
                       "supplierTaxNumber": "@item()?['zhisong_suppliertaxnumber']",
                       "invoiceNumber": "@item()?['zhisong_invoicenumber']",

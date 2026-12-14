@@ -17,17 +17,18 @@ def money(value) -> Decimal | None:
         return None
     try:
         text = str(value).replace(",", "").replace("$", "").strip()  # str(2.675) == "2.675", never Decimal(2.675)
-        return Decimal(text).quantize(CENT, ROUND_HALF_UP)
+        return Decimal(text).quantize(CENT, ROUND_HALF_UP) if Decimal(text).is_finite() else None
     except (InvalidOperation, ValueError):
         return None
 
 
 def number(value) -> Decimal | None:
-    """A quantity or rate as Decimal (not rounded)."""
+    """A quantity, unit price or rate as Decimal (not rounded)."""
     if value is None or value == "":
         return None
     try:
-        return Decimal(repr(value) if isinstance(value, float) else str(value))
+        result = Decimal(str(value).replace(",", "").replace("$", "").strip())
+        return result if result.is_finite() else None
     except (InvalidOperation, ValueError):
         return None
 

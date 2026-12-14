@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from flows import validation
-from flows.common import DATAVERSE, HIDE_INPUTS, RETRY, after, clientdata, connector, digits, env, log_row, run_child, status
+from flows.common import (DATAVERSE, HIDE_INPUTS, RETRY, TEAMS, after, channel_message, clientdata, connector, digits, env, html, log_row,
+                          run_child, status)
 
 NAME = "AP - Invoice intake"
 DESCRIPTION = "Reads PDF invoices from the shared mailbox, extracts the fields and creates one invoice row per PDF."
@@ -101,7 +102,11 @@ def build() -> dict:
             "expression": {"equals": ["@length(outputs('Find_existing_row')?['body/value'])", 0]}, "else": {"actions": {}}, "actions": {
                 "Read_the_invoice": {"type": "Scope", "runAfter": {}, "actions": extract},
                 "Log_reading_failed": log_row("Extracted", "Failed", run_after=after("Read_the_invoice", on=("Failed", "TimedOut")),
-                    actor="@triggerOutputs()?['body/from']", comment=f"Could not read @{{{PDF}?['name']}}. See the flow run for the reason.")}},
+                    actor="@triggerOutputs()?['body/from']", comment=f"Could not read @{{{PDF}?['name']}}. See the flow run for the reason."),
+                "Tell_the_channel_not_read": channel_message(
+                    f"<p>A PDF could not be read: <b>@{{{html(f"{PDF}?['name']")}}}</b> from @{{{html("triggerOutputs()?['body/from']")}}}</p>"
+                    "<p>It is not in the process. Open it in the shared mailbox and handle it by hand, or ask the sender for a clear copy.</p>",
+                    after("Log_reading_failed", on=("Succeeded", "Failed")))}},
         # A new row, or a row from an earlier run that was never validated (so a re-run can continue).
         "Row_to_validate": {"type": "Compose", "runAfter": after("Only_if_this_PDF_is_new"), "inputs":
             "@coalesce(outputs('Create_invoice_row')?['body/zhisong_invoiceid'], "
@@ -122,5 +127,5 @@ def build() -> dict:
             "else": {"actions": {"Log_skipped": log_row("Extracted", "Skipped - no PDF", actor="@triggerOutputs()?['body/from']",
                                                          comment="@take(coalesce(triggerOutputs()?['body/subject'], '(no subject)'), 200)")}}},
     }
-    return clientdata(trigger, actions, ["shared_office365", "shared_sharepointonline", DATAVERSE],
-                      ["SharedMailbox", "SiteUrl", "DiEndpoint", "DiKey"])
+    return clientdata(trigger, actions, ["shared_office365", "shared_sharepointonline", DATAVERSE, TEAMS],
+                      ["SharedMailbox", "SiteUrl", "DiEndpoint", "DiKey", "TeamId", "ChannelId"])

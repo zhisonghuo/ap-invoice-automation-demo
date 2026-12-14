@@ -154,7 +154,7 @@ Looking for the bill comes first because Xero forgets an idempotency key after a
 | Xero or the rules engine is busy or has an error | Up to 3 retries with growing pauses |
 | The check cannot finish | The invoice stays Received, a message goes to the channel, and nothing is posted |
 | Order number unknown | A normal answer (404), not an error: a person decides |
-| The PDF cannot be read | Logged as Failed, and nothing is posted. Nobody gets a Teams message yet, so the log has to be watched |
+| The PDF cannot be read | Logged as Failed, a message goes to the channel, and nothing is posted |
 | The AI gives no usable answer | The card still comes, with an empty message for the person to write |
 | Nobody answers a card | After the escalation it stays open for 20 days, then the channel is told |
 

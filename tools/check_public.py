@@ -2,7 +2,7 @@
 
 Scans every text file (and every file name) under --path for things that must never be
 published: tenant user names, Dataverse/SharePoint hosts, function keys, secrets, private
-keys, and the terms in a PRIVATE deny-list (client names, tenant-specific IDs) that lives
+keys, publisher contact details in a solution export, and the terms in a PRIVATE deny-list (client names, tenant-specific IDs) that lives
 outside the repo. Exit code 0 = clean, 1 = hits (printed as file:line: rule).
 
 Usage: python tools/check_public.py [--path .] [--denylist %LOCALAPPDATA%/ap-invoice-demo/denylist.txt]
@@ -29,6 +29,7 @@ RULES: list[tuple[str, re.Pattern[str]]] = [
     ("client id/secret", re.compile(r"client[_-]?(?:secret|id)[\"'\s]*[:=][\"'\s]*[A-Za-z0-9_\-.~]{16,}", re.I)),
     ("token", re.compile(r"(?:refresh|access)[_-]?token[\"'\s]*[:=][\"'\s]*[A-Za-z0-9_\-.]{20,}", re.I)),
     ("private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("publisher contact detail", re.compile(r"<(City|County|Country|StateOrProvince|Line[123]|PostalCode|PostOfficeBox|Telephone[123]|Fax|Latitude|Longitude|PrimaryContactName|EMailAddress)(?:\s[^>]*)?>\s*[^<\s]", re.I)),
 ]
 
 DEFAULT_DENYLIST = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "ap-invoice-demo" / "denylist.txt"

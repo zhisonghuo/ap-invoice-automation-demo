@@ -88,3 +88,15 @@ def test_skips_git_and_workspace_dirs(tree):
         ".git/config": "url = https://someone@contoso.onmicrosoft.com",  # public-check: ignore
         ".superpowers/sdd/x.md": "someone@contoso.onmicrosoft.com",  # public-check: ignore
     }) == 0
+
+
+@pytest.mark.parametrize("field", ["Country", "City", "Line1", "PostalCode", "StateOrProvince", "Telephone1", "EMailAddress"])
+def test_flags_a_publisher_contact_field_with_a_value(tree, capsys, field):
+    """A solution export carries the publisher's address: it must be empty in a public repo."""
+    assert tree({"solution/Other/Solution.xml": f"<Address>\n  <{field}>Somewhere</{field}>\n</Address>\n"}) == 1
+    assert "Solution.xml:2: publisher contact detail" in capsys.readouterr().out
+
+
+def test_empty_publisher_contact_fields_are_fine(tree):
+    xml = '<City xsi:nil="true"></City>\n<Country></Country>\n<EMailAddress xsi:nil="true"></EMailAddress>\n<AddressNumber>1</AddressNumber>\n'
+    assert tree({"solution/Other/Solution.xml": xml}) == 0

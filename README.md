@@ -134,6 +134,8 @@ No answer: a reminder after 24 hours, the finance manager after 48. All limits a
 
 - **302 automated tests** for the rules, flows, connector, agent answers and tools: `python -m pytest -q`
 - **End-to-end run** with real emails, Teams cards and Xero bills: [report](docs/test-run-2026-12-13.md). Clean invoices took about a minute from email to bill.
+  The run is from 13 December 2026, before the checks `LINE_NOT_ON_PO`, `SAME_TOTAL` and `SUMS_MISMATCH` were added. Those were tried with two extra live
+  invoices; the full run has not been repeated with them yet.
 - **AI emails**, eight cases: 8 of 8 have the right meaning, 8 of 8 follow the fixed rules, 7 of 8 pass the quality grader. The eighth lost its point for
   keeping an internal approval limit out of the email, which is what it is told to do ([details](proof/agent-evaluation-2026-12-13.txt)). This was before three problems were added
   (`LINE_NOT_ON_PO`, `SAME_TOTAL`, `SUMS_MISMATCH`); for those, two live emails were read by hand.

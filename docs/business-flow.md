@@ -137,3 +137,4 @@ The limits are settings. The finance team can change them without changing a flo
 
 Two clean invoices went from email to bill in about a minute with nobody involved. Three invoices with a problem were in Xero 13 to 25 seconds after the
 answer in Teams. One copy was rejected, and two invoices ended with an email to the supplier instead of a bill. See the [full report](test-run-2026-12-13.md).
+The run was made before three checks were added: items that are not on the order, the same total with another number, and sums that do not add up.
